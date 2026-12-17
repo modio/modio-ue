@@ -1,5 +1,5 @@
 /*
- *  Copyright (C) 2025 mod.io Pty Ltd. <https://mod.io>
+ *  Copyright (C) 2025-2026 mod.io Pty Ltd. <https://mod.io>
  *
  *  This file is part of the mod.io UE Plugin.
  *
@@ -11,11 +11,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "ModioSubsystem.h"
-#include "Widgets/ModioEditorUploadAndManageUGCWidget.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/Views/SListView.h"
-#include "types/ModioModInfo.h"
+#include "Types/ModioModInfo.h"
+
+class FModioEditor;
 
 /**
  *
@@ -23,22 +23,37 @@
 class MODIOEDITOR_API SModioEditorBrowseModsWidget : public SCompoundWidget
 {
 public:
+	enum EContentState
+	{
+		BrowseMods,
+		BrowseModFileCook
+	};
+
+	DECLARE_DELEGATE_OneParam(FOnNavigate, SModioEditorBrowseModsWidget::EContentState);
 	DECLARE_DELEGATE_OneParam(FOnModSelected, TSharedPtr<FModioModInfo> ModInfo);
 
-	SLATE_BEGIN_ARGS(SModioEditorBrowseModsWidget) {}
+	SLATE_BEGIN_ARGS(SModioEditorBrowseModsWidget)
+	{
+		// Default to browsing mods if not set
+		_EntryState = BrowseMods;
+	}
 	SLATE_EVENT(FOnModSelected, ModSelectedHandler)
-	SLATE_EVENT(SModioEditorUploadAndManageUGCWidget::FOnNavigate, NavigationHandler)
-	SLATE_ARGUMENT(SModioEditorUploadAndManageUGCWidget*, UploadAndManageWidget)
-	SLATE_ARGUMENT(SModioEditorWindowCompoundWidget*, ParentWindow)
+	SLATE_ARGUMENT(FModioEditor*, EditorContext)
+	SLATE_ARGUMENT(EContentState, BrowseIntent)
+	SLATE_ARGUMENT(EContentState, EntryState)
 	SLATE_END_ARGS()
 
 	/** Constructs this widget with InArgs */
-	void Construct(const FArguments& InArgs, UModioSubsystem* InModioSubsystem);
+	void Construct(const FArguments& InArgs);
+	void DrawBrowserWidget();
+	void DrawContent();
 
 private:
 	void DrawModList();
 
 	void FilterModList();
+
+	TSharedRef<SWidget> GetContent();
 
 	FOnModSelected ModSelectedHandler;
 
@@ -49,11 +64,16 @@ private:
 	TSharedRef<ITableRow> GenerateModInfoRow(TSharedPtr<FModioModInfo> ModInfo,
 											 const TSharedRef<STableViewBase>& OwnerTable);
 
-	void OnModSelected(TSharedPtr<FModioModInfo> Item, ESelectInfo::Type SelectInfoType);
+	void OnModSelected(const TSharedPtr<FModioModInfo> Item, ESelectInfo::Type SelectInfoType);
+	void HandleNavigation(EContentState FromState);
 
-	const FText* FilterString;
+    FString FilterString;
 	TArray<TSharedPtr<FModioModInfo>> ModInfoOriginalSource;
 	TArray<TSharedPtr<FModioModInfo>> ModInfoFilteredSource;
 
-	UModioSubsystem* ModioSubsystem;
+	FModioEditor* EditorContext = nullptr;
+	EContentState ContentState = BrowseMods;
+	EContentState BrowserIntent = EContentState::BrowseMods;
+
+	TOptional<FModioModInfo> CurrentModInfo;
 };

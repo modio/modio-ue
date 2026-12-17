@@ -47,6 +47,10 @@ FORCEINLINE Modio::ReportParams ToModio(const FModioReportParams& In)
 			return Modio::ReportParams(Modio::UserID(In.ResourceID), ToModio(In.Type), ToModio(In.ReportDescription),
 									   ReporterName, ReporterContact);
 			break;
+		case FModioReportParams::ResourceType::Collection:
+			return Modio::ReportParams(Modio::ModCollectionID(In.ResourceID), ToModio(In.Type), ToModio(In.ReportDescription),
+									   ReporterName, ReporterContact);
+			break;
 	}
 	// There's no sensible default for reported resource type, so returning params with empty description should trip
 	// the data validation checks on the server and give them the response we want

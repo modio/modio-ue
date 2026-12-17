@@ -32,6 +32,8 @@
 #include "Types/ModioFilterParams.h"
 #include "Types/ModioGameInfo.h"
 #include "Types/ModioGameInfoList.h"
+#include "Types/ModioGuideInfo.h"
+#include "Types/ModioGuideInfoList.h"
 #include "Types/ModioImageWrapper.h"
 #include "Types/ModioInitializeOptions.h"
 #include "Types/ModioModChangeMap.h"
@@ -39,6 +41,8 @@
 #include "Types/ModioModCollectionEntry.h"
 #include "Types/ModioModCreationHandle.h"
 #include "Types/ModioModDependencyList.h"
+#include "Types/ModioModFileCookInfo.h"
+#include "Types/ModioModFileCookInfoList.h"
 #include "Types/ModioModInfo.h"
 #include "Types/ModioModInfoList.h"
 #include "Types/ModioModManagementEvent.h"
@@ -61,7 +65,10 @@ DECLARE_DELEGATE_OneParam(FOnErrorOnlyDelegateFast, FModioErrorCode);
 DECLARE_DELEGATE_OneParam(FOnModManagementDelegateFast, FModioModManagementEvent);
 DECLARE_DELEGATE_OneParam(FOnUserProfileUpdatedDelegate, TOptional<FModioUser> UserProfile);
 DECLARE_DELEGATE_TwoParams(FOnListAllModsDelegateFast, FModioErrorCode, TOptional<FModioModInfoList>);
+DECLARE_DELEGATE_TwoParams(FOnListModFileCookListDelegateFast, FModioErrorCode, TOptional<FModioModFileCookInfoList>);
+DECLARE_DELEGATE_TwoParams(FOnGetCookLogDelegateFast, FModioErrorCode, TOptional<FString>);
 DECLARE_DELEGATE_TwoParams(FOnListModCollectionsDelegateFast, FModioErrorCode, TOptional<FModioModCollectionInfoList>);
+DECLARE_DELEGATE_TwoParams(FOnListGuidesDelegateFast, FModioErrorCode, TOptional<FModioGuideInfoList>);
 DECLARE_DELEGATE_TwoParams(FOnListFollowedModCollectionsDelegateFast, FModioErrorCode,
 						   TOptional<FModioModCollectionInfoList>);
 DECLARE_DELEGATE_TwoParams(FOnFollowModCollectionDelegateFast, FModioErrorCode, TOptional<FModioModCollectionInfo>);
@@ -74,6 +81,7 @@ DECLARE_DELEGATE_TwoParams(FOnListUserGamesDelegateFast, FModioErrorCode, TOptio
 DECLARE_DELEGATE_TwoParams(FOnGetMediaDelegateFast, FModioErrorCode, TOptional<FModioImageWrapper>);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnGetMediaMulticastDelegateFast, FModioErrorCode, TOptional<FModioImageWrapper>);
 DECLARE_DELEGATE_TwoParams(FOnGetModTagOptionsDelegateFast, FModioErrorCode, TOptional<FModioModTagOptions>);
+DECLARE_DELEGATE_TwoParams(FOnGetCollectionTagOptionsDelegateFast, FModioErrorCode, TOptional<FModioModTagOptions>);
 DECLARE_DELEGATE_TwoParams(FOnGetTermsOfUseDelegateFast, FModioErrorCode, TOptional<FModioTerms>);
 DECLARE_DELEGATE_TwoParams(FOnGetModDependenciesDelegateFast, FModioErrorCode, TOptional<FModioModDependencyList>);
 DECLARE_DELEGATE_TwoParams(FOnSubmitNewModDelegateFast, FModioErrorCode, TOptional<FModioModID>);
@@ -114,6 +122,9 @@ DECLARE_DYNAMIC_DELEGATE_TwoParams(FOnGetMediaDelegate, FModioErrorCode, ErrorCo
 DECLARE_DYNAMIC_DELEGATE_TwoParams(FOnGetModTagOptionsDelegate, FModioErrorCode, ErrorCode, FModioOptionalModTagOptions,
 								   ModTagOptions);
 
+DECLARE_DYNAMIC_DELEGATE_TwoParams(FOnGetCollectionTagOptionsDelegate, FModioErrorCode, ErrorCode,
+								   FModioOptionalModTagOptions, CollectionTagOptions);
+
 DECLARE_DYNAMIC_DELEGATE_TwoParams(FOnGetTermsOfUseDelegate, FModioErrorCode, ErrorCode, FModioOptionalTerms, Terms);
 
 DECLARE_DYNAMIC_DELEGATE_TwoParams(FOnGetModDependenciesDelegate, FModioErrorCode, ErrorCode,
@@ -150,6 +161,8 @@ DECLARE_DYNAMIC_DELEGATE_TwoParams(FOnPlatformCheckoutDelegate, bool, bSuccess, 
 
 DECLARE_DYNAMIC_DELEGATE_TwoParams(FOnListModCollectionsDelegate, FModioErrorCode, ErrorCode,
 								   FModioOptionalModCollectionInfoList, Result);
+DECLARE_DYNAMIC_DELEGATE_TwoParams(FOnListGuidesDelegate, FModioErrorCode, ErrorCode,
+								   FModioOptionalGuideInfoList, Result);
 
 DECLARE_DYNAMIC_DELEGATE_TwoParams(FOnListFollowedModCollectionsDelegate, FModioErrorCode, ErrorCode,
 								   FModioOptionalModCollectionInfoList, Result);
@@ -427,6 +440,14 @@ public:
 
 	/**
 	 * @docpublic
+	 * @brief Checks if the automatic management process is currently enabled
+	 * @return True if automatic management is currently enabled
+	 */
+	UFUNCTION(BlueprintPure, Category = "mod.io|Mod Management")
+	MODIO_API bool IsModManagementEnabled();
+
+	/**
+	 * @docpublic
 	 * @brief Cancels or suspends the current mod update, installation, or upload, and begins processing a pending
 	 * operation for the specified mod ID
 	 * @param ModToPrioritize The ID for the mod to prioritize
@@ -563,6 +584,36 @@ public:
 
 	/**
 	 * @docpublic
+	 * @brief Provides a list of mod file cook info objects for a given Mod ID, that match the parameters specified in the filter
+	 * @param ModId Mod ID of the mod to fetch data
+	 * @param Filter [`ModioFilterParams`](#modiofilterparams) object containing any filters that should be applied to
+	 * the query
+	 * @param Callback Callback invoked with a status code and an optional `ModFileCookInfoList` providing mod file cook info objects
+	 * @requires initialized-sdk
+	 * @requires no-rate-limiting
+	 * @errorcategory `NetworkError`|Couldn't connect to mod.io servers
+	 * @errorcategory `SDKNotInitialized`|SDK not initialized
+	 */
+	MODIO_API void ListModFileCookInfoAsync(FModioModID ModId, const FModioFilterParams& Filter,
+										 FOnListModFileCookListDelegateFast Callback);
+
+	/**
+	 * @docpublic
+	 * @brief Fetches a verbose log of the cook process for a given cook UUID
+	 * @param CookUuid Cook UUID of the cook process to fetch the log
+	 * @param Platform Platform to fetch the log for
+	 * @param Callback Callback invoked with a status code and an optional log string if it exists
+	 * @requires initialized-sdk
+	 * @requires no-rate-limiting
+	 * @errorcategory `NetworkError`|Couldn't connect to mod.io servers
+	 * @errorcategory `SDKNotInitialized`|SDK not initialized
+	 * @error `GenericError::BadParameter`|The supplied cook UUID is empty, or the platform is not recognised
+	 */
+	MODIO_API void GetCookLogAsync(const FModioCookUuid& CookUuid, EModioModfilePlatform Platform,
+								   FOnGetCookLogDelegateFast Callback);
+
+	/**
+	 * @docpublic
 	 * @brief Downloads the logo for the specified mod. Will use existing file if it is already present on disk
 	 * @param ModId Mod ID for use in logo retrieval
 	 * @param LogoSize Parameter indicating the size of logo that's required
@@ -641,6 +692,22 @@ public:
 	 * @errorcategory `SDKNotInitialized`|SDK not initialized
 	 */
 	MODIO_API void GetModTagOptionsAsync(FOnGetModTagOptionsDelegateFast Callback);
+
+	/**
+	 * @docpublic
+	 * @brief Fetches the available tags used on collections for the current game. These tags can then be used in
+	 * conjunction with the [`ModioFilterParams`](#modiofilterparams) passed to
+	 * [`ListModCollectionsAsync`](#listmodcollectionsasync)
+	 * Will be cached when first received
+	 * @param Callback Callback providing a status code and an optional `ModioModTagOptions` object containing the
+	 * available collection tags
+	 * @requires initialized-sdk
+	 * @requires no-rate-limiting
+	 * @errorcategory `NetworkError`|Couldn't connect to mod.io servers
+	 * @errorcategory `SDKNotInitialized`|SDK not initialized
+	 * @errorcategory `RateLimited`|Too many frequent calls to the API. Wait some time and try again.
+	 */
+	MODIO_API void GetCollectionTagOptionsAsync(FOnGetCollectionTagOptionsDelegateFast Callback);
 
 	/**
 	 * @docpublic
@@ -1535,6 +1602,12 @@ public:
 	 */
 	MODIO_API void UnfollowUserAsync(FModioUserID UserId, FOnErrorOnlyDelegateFast Callback);
 
+
+	
+	MODIO_API void ListAllGuidesAsync(const FModioFilterParams& Filter,
+										   FOnListGuidesDelegateFast Callback);
+
+
 private:
 	TMap<TTuple<FModioModCollectionID, EModioAvatarSize>, FOnGetMediaMulticastDelegateFast>
 		PendingModCollectionMediaAvatarRequests;
@@ -1548,6 +1621,9 @@ private:
 
 	/** Cached mod tags, they change so infrequently that we cache them until shutdown */
 	TOptional<FModioModTagOptions> CachedModTags;
+
+	/** Cached collection tags, cached until shutdown for the same reason as CachedModTags */
+	TOptional<FModioModTagOptions> CachedCollectionTags;
 
 	/** Cached list of user subscriptions */
 	TOptional<TMap<FModioModID, FModioModCollectionEntry>> CachedUserSubscriptions;
@@ -1840,6 +1916,22 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, DisplayName = "GetModTagOptionsAsync", Category = "mod.io|Mods")
 	MODIO_API void K2_GetModTagOptionsAsync(FOnGetModTagOptionsDelegate Callback);
+
+	/**
+	 * @docpublic
+	 * @brief Fetches the available tags used on collections for the current game. These tags can then be used in
+	 * conjunction with the FilterParams passed to [`ListModCollectionsAsync`](#listmodcollectionsasync)
+	 * Will be cached when first received
+	 * @param Callback Callback providing a status code and an optional `ModioModTagOptions` object containing the
+	 * available collection tags
+	 * @requires initialized-sdk
+	 * @requires no-rate-limiting
+	 * @errorcategory `NetworkError`|Couldn't connect to mod.io servers
+	 * @errorcategory `SDKNotInitialized`|SDK not initialized
+	 * @errorcategory `RateLimited`|Too many frequent calls to the API. Wait some time and try again.
+	 */
+	UFUNCTION(BlueprintCallable, DisplayName = "GetCollectionTagOptionsAsync", Category = "mod.io|Collections")
+	MODIO_API void K2_GetCollectionTagOptionsAsync(FOnGetCollectionTagOptionsDelegate Callback);
 
 	/**
 	 * @docpublic
@@ -2765,6 +2857,19 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, DisplayName = "UnfollowUserAsync", Category = "mod.io|User Following")
 	MODIO_API void K2_UnfollowUserAsync(FModioUserID UserId, FOnErrorOnlyDelegate Callback);
+
+	/**
+	 * @docpublic
+	 * @brief Returns a list of guides for the current game that match the specified filter
+	 * @param Filter filter settings applied to the request.
+	 * @param Callback a callback invoked upon completion, indicating if the request was successful.
+	 * @requires initialized-sdk
+	 * @requires no-rate-limiting
+	 * @errorcategory NetworkError|Couldn't connect to mod.io servers
+	 * @error GenericError::SDKNotInitialized|SDK not initialized
+	 * @error HttpError::RateLimited|Too many frequent calls to the API. Wait some time and try again.
+	 */
+	MODIO_API void K2_ListAllGuidesAsync(const FModioFilterParams& Filter, FOnListGuidesDelegate Callback);
 
 #pragma endregion
 

@@ -175,6 +175,8 @@ protected:
 		return true;
 	}
 
+	virtual void UnprepareFilesystemToUsePath_Implementation(const FString& UgcPath) {}
+
 	virtual TMap<FString, FString> GetExtendedInitializationParams_Implementation()
 	{
 		return {};
@@ -215,6 +217,11 @@ protected:
 		return false;
 	}
 
+	virtual bool ShowStoreEmptyMessage_Implementation()
+	{
+		return false;
+	}
+
 public:
 	/**
 	 * For performing basic platform initialization, such as preparing the filesystem or
@@ -242,6 +249,13 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|PlatformInterface")
 	bool PrepareFilesystemToUsePath(const FString& UgcPath);
+
+	/**
+	 * Releases whatever PrepareFilesystemToUsePath set up for this path (e.g. unmounts storage), once the UGC at
+	 * the path is no longer in use. Called with the same path that was passed to PrepareFilesystemToUsePath.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|PlatformInterface")
+	void UnprepareFilesystemToUsePath(const FString& UgcPath);
 
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|PlatformInterface")
 	TMap<FString, FString> GetExtendedInitializationParams();
@@ -274,4 +288,11 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|PlatformInterface")
 	bool ShouldShowSKUInformation();
+
+	/**
+	 * Shows the platform's message that there are no products available to purchase, if the platform has one
+	 * @return true if a message was shown, false otherwise
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|PlatformInterface")
+	bool ShowStoreEmptyMessage();
 };

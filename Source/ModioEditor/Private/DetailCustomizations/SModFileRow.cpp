@@ -23,7 +23,7 @@ void SModFileRow::Construct(const FArguments& InArgs, const TSharedRef<STableVie
 
 TSharedRef<SWidget> SModFileRow::GenerateWidgetForColumn(const FName& ColumnName)
 {
-#if ENGINE_MAJOR_VERSION >= 5
+#if !UE_VERSION_OLDER_THAN(5, 0, 0)
 	static const UEnum* PlatformEnum = FindObject<UEnum>(nullptr, TEXT("/Script/Modio.EModioModfilePlatform"));
 #else
 	static const UEnum* PlatformEnum = FindObject<UEnum>(ANY_PACKAGE, TEXT("EModioModfilePlatform"));

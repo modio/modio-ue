@@ -13,6 +13,7 @@
 #include "Types/ModioList.h"
 #include "Types/ModioModTagInfo.h"
 #include "Types/ModioPagedResult.h"
+#include "Types/ModioTagInfo.h"
 
 #include "ModioModTagOptions.generated.h"
 
@@ -24,9 +25,11 @@ namespace Modio
 #if CPP
 /**
  * @docpublic
- * @brief Strong type struct to wrap multiple ModTagInfo indexed by a paged result
+ * @brief Strong type struct to wrap multiple TagInfo indexed by a paged result. Used for both mod tags
+ * ([`GetModTagOptionsAsync`](#getmodtagoptionsasync)) and collection tags
+ * ([`GetCollectionTagOptionsAsync`](#getcollectiontagoptionsasync))
  */
-struct MODIO_API FModioModTagOptions : public FModioPagedResult, public FModioList<TArray, FModioModTagInfo>
+struct MODIO_API FModioModTagOptions : public FModioPagedResult, public FModioList<TArray, FModioTagInfo>
 {
 	/** 
 	 * @docpublic
@@ -43,9 +46,9 @@ struct MODIO_API FModioModTagOptions : public FModioPagedResult, public FModioLi
 };
 
 #else
-/** 
+/**
  * @docpublic
- * @brief Strong type struct to wrap multiple ModTagInfo indexed by a paged result
+ * @brief Strong type struct to wrap multiple TagInfo indexed by a paged result
  */
 USTRUCT(NoExport, BlueprintType)
 struct MODIO_API FModioModTagOptions
@@ -57,12 +60,12 @@ struct MODIO_API FModioModTagOptions
 	UPROPERTY()
 	FModioPagedResult PagedResult;
 
-	/** 
+	/**
 	 * @docpublic
-	 * @brief List wrapping multiple mod tag info
+	 * @brief List wrapping multiple tag info
 	 */
 	UPROPERTY()
-	TArray<FModioModTagInfo> InternalList;
+	TArray<FModioTagInfo> InternalList;
 };
 
 #endif

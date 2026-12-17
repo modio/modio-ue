@@ -13,6 +13,8 @@
 #include "Brushes/SlateDynamicImageBrush.h"
 #include "Brushes/SlateImageBrush.h"
 #include "CoreMinimal.h"
+#include "ModioEditor.h"
+#include "Types/ModioErrorCode.h"
 #include "Types/ModioGameInfo.h"
 #include "Types/ModioUser.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
@@ -20,6 +22,8 @@
 #include "Widgets/Images/SThrobber.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
@@ -41,212 +45,89 @@ struct FModioModManagementEvent;
 class MODIOEDITOR_API SModioEditorWindowCompoundWidget : public SCompoundWidget
 {
 public:
-	SLATE_BEGIN_ARGS(SModioEditorWindowCompoundWidget) {}
+	SLATE_BEGIN_ARGS(SModioEditorWindowCompoundWidget) : _ShowModInfo(true) {}
+	SLATE_ARGUMENT(FModioEditor*, EditorContext)
+	SLATE_ARGUMENT(TSharedPtr<SWidget>, ContentWidget)
+	/** Whether to show the current mod's header below the game's. Dialogs that aren't about a mod turn this off. */
+	SLATE_ARGUMENT(bool, ShowModInfo)
 	SLATE_END_ARGS()
 
 	DECLARE_DELEGATE(FOnBackPressed);
 
-	/** @brief Stored property to a ModioSubsystem pointer loaded by ModioSubsystem.cpp */
-	UModioSubsystem* ModioSubsystem;
+	FModioEditor* EditorContext = nullptr;
 
-	/** @brief Stored property to a game information such as game name, description etc. */
-	TOptional<FModioGameInfo> ModioGameInfo;
+	TSharedPtr<SWidget> Content;
 
-	/** @brief Stored property to the game thumbnail for which the ModioSubsystem is initialized. */
-	TSharedPtr<SImage> ModioGameLogo;
+	FVector2D GameImageSize = FVector2D(128.0f, 128.f);
+	FVector2D ModImageSize = FVector2D(228.f, 128.f); // Scaled down from 320*180 because mods don't have a square graphic logo
 
-	/** @breif Stored property to the game banner container */
-	TSharedPtr<SScaleBox> ModioGameLogoContainer;
+	/** @brief Displayed sizes of the header images. */
+	FVector2D GameImageDisplaySize = FVector2D(96.f, 96.f);
+	FVector2D ModImageDisplaySize = FVector2D(170.f, 96.f);
 
-	/** @brief Stored property to all PNG brushes in Resources directory. */
-	TMap<FString, FSlateDynamicImageBrush*> TexturePool;
+	/** @brief Stored property to the panel showing the game's icon, name and summary. Collapsed until game info is available. */
+	TSharedPtr<SBorder> GameInfoPanel;
 
-	/** @brief Stored property to loaded brushes from assets */
-	TMap<TSoftObjectPtr<UObject>, FSlateImageBrush> TextureAssetPool;
+	/** @brief Stored property to the panel showing the current mod's logo, name and summary. Collapsed until a mod is set. */
+	TSharedPtr<SBorder> ModInfoPanel;
 
-	/** @brief Stored property to a vertical box container that will show game information at the top of the widget. */
-	TSharedPtr<SVerticalBox> GameInfoVerticalBoxList;
+	/** @brief Stored property to the game icon for which the ModioSubsystem is initialized. */
+	TSharedPtr<SImage> GameImage;
+
+	/** @brief Stored property to the mod icon for the current mod being manipulated. */
+	TSharedPtr<SImage> ModIcon;
 
 	/** @brief Stored property to a vertical box container that will show other widgets below the game information. */
-	TSharedPtr<SVerticalBox> VerticalBoxList;
-
-	/** @brief Box that contains the progress bar for mod uploading / compressing */
-	TSharedPtr<SBox> ProgressBarBox;
-
-	/** @brief Stored property to a vertical box container that will show the categories linked to from the landing
-	 * page. */
-	TSharedPtr<SVerticalBox> LandingCategoryList;
+	TSharedPtr<SBox> SubWindowVerticalBoxContainer;
 
 	/** @brief Stored property to the game name text block. */
 	TSharedPtr<STextBlock> GameName;
 
-	/** @brief Stored property to the UGC name text block. */
-	TSharedPtr<STextBlock> UGCName;
+	/** @brief Stored property to the description text block. */
+	TSharedPtr<STextBlock> GameDescription;
+
+	/** @brief Stored property to the game name text block. */
+	TSharedPtr<STextBlock> ModName;
 
 	/** @brief Stored property to the description text block. */
-	TSharedPtr<STextBlock> Description;
-
-	/** @brief Stored property to the throbber widget when a submit button is pressed. */
-	TSharedPtr<SCircularThrobber> SubmitThrobber;
-
-	/** @brief Stored property to the progress bar that shows the compress and upload progress on the mod file. */
-	TSharedPtr<SProgressBar> ProgressBar;
-
-	/** @brief Stored property to the progress bar title. */
-	TSharedPtr<STextBlock> ProgressTitle;
-
-	/** @brief Stored property to the percentage text block. */
-	TSharedPtr<STextBlock> PercentageText;
-
-	/** @brief The id of the mod that is being uploaded. */
-	FModioModID UploadModID;
-
-	/** @brief Percentage progress of the upload mod file. */
-	float Percentage;
-
-	/** @brief Path to the root directory of resources. */
-	FString ResourcesPath;
-
-	/** @brief Path to the current game's logo in resources directory locally. */
-	FString GameLogoPath;
-
-	/** @brief Stored property to the game information background brush at the top. */
-	FSlateBrush* HeaderBackgroundBrush;
-
-	FSlateImageBrush* LoginButtonBrush;
-
-	/** @brief Stored property to the background brush used to distiguish content panels. */
-	FSlateBrush* PanelBackgroundBrush;
-
-	/** @brief Stored property to the main widget's background brush. */
-	FSlateBrush* BackgroundBrush;
-
-	/** @brief Stored property to a large text style used for headers. */
-	FSlateFontInfo HeaderLargeTextStyle;
-
-	/** @brief Stored property to a small text style used for normal texts. */
-	FSlateFontInfo HeaderSmallTextStyle;
-
-	/** @brief Stored property to a text style used for buttons. */
-	FSlateFontInfo ButtonTextStyle;
-
-	/** @brief Brush for a bolder seperator */
-	FSlateBrush* BoldSeperatorBrush;
-
-	/** @brief Separation Between Panel elements */
-	float PanelPadding = 2.5f;
-
-	/** @brief Content Padding on bottom navigation buttons */
-	float BottomButtonPadding = 12;
+	TSharedPtr<STextBlock> ModDescription;
 
 	void Construct(const FArguments& InArgs);
-	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 
-	/** @brief Loads and instantiates resources such as brushes and other values. */
-	void LoadResources();
+	void LoadGameInfo();
+	void OnGameInfoReceived(FModioErrorCode ErrorCode, TOptional<FModioGameInfo> GameInfo);
+	void LoadModInfo();
 
-	/** @brief Sets the ModioSubsystem for initialization. */
-	void LoadModioSubsystem();
-
-	void EnableModManagement();
-	void OnModManagementCallback(FModioModManagementEvent Event);
-
-	/**
-	 * @brief Callback to determine if Modio initialization was successful.
-	 */
-	void OnInitCallback(FModioErrorCode ErrorCode);
-
-	/**
-	 * @brief Determines if a mod.io user is already logged in, on the current platform device.
-	 * @param ErrorCode An error code with a value of 0 if a user is already logged in.
-	 */
-	void OnVerifyCurrentUserAuthenticationCompleted(FModioErrorCode ErrorCode);
-
-	void DrawToolLanding();
 	void DrawSubwindowWidget(TSharedPtr<SWidget> Widget);
 
-	FReply OnLoginLandingButtonClicked();
+	/** @brief Draws the 'game icon widget' on the window client. */
+	void DrawGameInfoWidget(const FModioGameInfo& GameInfo);
 
-	/** @brief Draws the 'login widget' on the window client. */
-	void DrawLoginWidget();
-	FReply OnLoginButtonClicked();
+	/** @brief Draws the 'mod icon widget' on the window client. */
+	void DrawModInfoWidget();
 
-	/** @brief Draws the 'authenticate widget' on the window client. */
-	FReply OnAlreadyHaveCodeClicked();
-
-	/** @brief Draws the 'login widget' on the window client. */
-	FReply OnUseDifferentEmailClicked();
-
-	/**
-	 * @brief Determines if an authentication code is sent successfully.
-	 * @param ErrorCode An error code with a value of 0 if an authentication code is sent.
-	 */
-	void OnRequestEmailAuthCodeCompleted(FModioErrorCode ErrorCode);
-
-	/** @brief Draws the 'authentication widget' on the window client. */
-	void DrawAuthenticateWidget();
-	FReply OnAuthenticateButtonClicked();
-
-	/**
-	 * @brief Determines if the authentication completed successfully.
-	 * @param ErrorCode An error code with a value of 0 if the authentication completed successfully.
-	 */
-	void OnAuthCodeCompleted(FModioErrorCode ErrorCode);
-
-	/** @brief Removes widgets from the window client. */
-	void ClearAllWidgets();
-
-	/** @brief Draws the 'logo widget' on the window client. */
-	void DrawLogoWidget();
-
-	/** @brief Draws the 'circular throbber' widget on the window client. */
+	/** @brief Shows the 'circular throbber' widget over the window client, hiding the content until it is drawn. */
 	void DrawThrobberWidget();
 
-	/** @brief Draws the progress bar on the window client when a file is submitted for compress and upload. */
-	void ShowProgressBar();
-
-	/** @brief Updates the progress bar per frame based on the progress. */
-	void UpdateProgressBar();
-
-	/** @brief Hides the progress bar widget from the window client. */
-	void HideProgressBar();
-
 	/**
-	 * @brief Logs out a user from the mod.io in the current platform device.
-	 * @param Exit Determines if the window client should exit.
-	 */
-	void Logout(bool Exit = false);
-
-	/** @brief Unloads resources and other objects whenever a request for close window is called. */
-	void UnloadResources();
-
-	/**
-	 * @brief Localizes a specified string.
-	 * @param Key A key for the localization text.
-	 * @param Text The actual string to localize.
-	 * @returns Returns a localized FText.
-	 */
-	FText Localize(FString Key, FString Text);
-
-	/**
-	 * @brief Gets a font info based on the specified params.
-	 * @param PropertyName The name of the font.
-	 * @param FaceName The face name of the font.
-	 * @param Size The size of the font.
-	 * @returns Returns FSlateFontInfo object.
-	 */
-	FSlateFontInfo GetTextStyle(FName PropertyName, FName FaceName, int32 Size);
-
-	/**
-	 * @brief Downloads the game thumbnails from the URL received by GetGameInfoAsyn function.
+	 * @brief Downloads the images from the URL.
 	 * @param URL The url of the game's thumbnail.
 	 */
-	void DownloadGameImage(FString URL, FString SaveAs, FSimpleDelegate OnComplete);
+	void DownloadImage(FString URL, FVector2D Size, FString SaveAs, TFunction<void(bool)> OnComplete);
 
-	FString ToNonPlural(const FString& String);
+	void OnModSelectionChanged();
 
-	EModioModfilePlatform ToPlatformEnum(FString Platform);
-	FString ToPlatformString(EModioModfilePlatform Platform);
+private:
+	/** @brief Builds a header panel's image beside a name and summary, so the game and mod headers match. */
+	TSharedRef<SWidget> CreateInfoPanelContent(FVector2D ImageDisplaySize, TSharedPtr<SImage>& OutImage,
+											   TSharedPtr<STextBlock>& OutName, TSharedPtr<STextBlock>& OutDescription);
 
-	TSharedPtr<SWidget> CreateToolEntryWidget(struct FModioToolWindowEntry Entry);
+	/** @brief Shows the TexturePool brush for Key in a header image, if it has been loaded. */
+	void SetHeaderImage(const TSharedPtr<SImage>& Image, const FString& Key);
+
+	EVisibility GetContentVisibility() const;
+	EVisibility GetThrobberVisibility() const;
+
+	bool bShowModInfo = true;
+	bool bIsLoading = true;
 };

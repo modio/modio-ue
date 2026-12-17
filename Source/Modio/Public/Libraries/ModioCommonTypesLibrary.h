@@ -150,12 +150,13 @@ public:
 	 * @docpublic
 	 * @brief Make an email address from a string
 	 * @param Email Input string to convert
+	 * @param bShouldURLEncode If the email should be URL encoded before it is sent to the Modio API
 	 * @return FModioEmailAddress object
 	 */
 	UFUNCTION(BlueprintPure,
 		meta = (DisplayName = "ToEmailAddress (String)", CompactNodeTitle = "->", BlueprintAutocast),
 		Category = "mod.io|Utilities")
-	static FModioEmailAddress Conv_StringToEmailAddress(const FString& Email);
+	static FModioEmailAddress Conv_StringToEmailAddress(const FString& Email, bool bShouldURLEncode = true);
 
 	/**
 	 * @docpublic

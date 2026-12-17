@@ -1,5 +1,5 @@
 /*
- *  Copyright (C) 2024 mod.io Pty Ltd. <https://mod.io>
+ *  Copyright (C) 2024-2026 mod.io Pty Ltd. <https://mod.io>
  *
  *  This file is part of the mod.io UE Plugin.
  *
@@ -9,93 +9,88 @@
  */
 #include "Widgets/SModioEditorUserAuthWidget.h"
 #include "Engine/Engine.h"
+#include "Framework/Docking/TabManager.h"
+#include "Framework/Notifications/NotificationManager.h"
+#include "Framework/Text/SlateHyperlinkRun.h"
 #include "Libraries/ModioErrorConditionLibrary.h"
-#include "Libraries/ModioSDKLibrary.h"
-#include "Misc/MessageDialog.h"
 #include "ModioEditor.h"
+#include "ModioEditorWindowStyle.h"
+#include "Styling/AppStyle.h"
+#include "ToolMenusEditor.h"
 #include "Widgets/Images/SThrobber.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SHyperlink.h"
 #include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SSeparator.h"
+#include "Widgets/Notifications/SNotificationList.h"
+#include "Widgets/SOverlay.h"
 #include "Widgets/Text/SRichTextBlock.h"
 #include "Widgets/Text/STextBlock.h"
-#include "WindowManager.h"
 
 #define LOCTEXT_NAMESPACE "ModioEditorUserAuthWidget"
 
+namespace
+{
+	constexpr float DialogWidth = 700.0f;
+	constexpr int32 AuthCodeLength = 5;
+
+	// Every log in toast links to the output log
+	FSimpleDelegate MakeOpenOutputLogDelegate()
+	{
+		return FSimpleDelegate::CreateLambda([]() { FGlobalTabmanager::Get()->TryInvokeTab(FName(TEXT("OutputLog"))); });
+	}
+} // namespace
+
 void SModioEditorUserAuthWidget::Construct(const FArguments& InArgs)
 {
-	ParentWindow = InArgs._ParentWindow;
-	BackHandler = InArgs._BackHandler;
+	ModioSubsystem = GEngine->GetEngineSubsystem<UModioSubsystem>();
+	// Optional so that the widget can be embedded in a developer's own UI without knowing about the editor module
+	EditorContext = InArgs._EditorContext ? InArgs._EditorContext
+										  : &FModuleManager::LoadModuleChecked<FModioEditor>("ModioEditor");
+	OnAuthenticationComplete = InArgs._OnAuthenticationComplete;
 
 	// clang-format off
 	ChildSlot
 	[
 		SNew(SBox)
-		.MinDesiredWidth(900.0f)
-		.MinDesiredHeight(500.0f)
+		.WidthOverride(DialogWidth)
+		.Padding(FMargin(12.f))
 		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot()
-			.FillHeight(0.8f)
-			.Padding(FMargin(15.f, 15.f, 15.f, 15.f))
+			// The throbber is drawn over the current step rather than in place of it, so a dialog that sizes itself
+			// to its content doesn't shrink and regrow around each request
+			SNew(SOverlay)
+
+			+ SOverlay::Slot()
 			[
 				SAssignNew(RootWidget, SVerticalBox)
+				.Visibility(this, &SModioEditorUserAuthWidget::GetStepVisibility)
 			]
 
-			+ SVerticalBox::Slot()
+			+ SOverlay::Slot()
 			.HAlign(HAlign_Center)
-			.VAlign(VAlign_Bottom)
+			.VAlign(VAlign_Center)
 			[
-				CreateTermsAndPrivacyLinks()
-			]
-
-			+ SVerticalBox::Slot()
-			.Padding(FMargin(0, 12))
-			.FillHeight(0.1f)
-			.VAlign(VAlign_Bottom)
-			[
-				SNew(SSeparator)
-				.SeparatorImage(ParentWindow->BoldSeperatorBrush)
-				.Thickness(1.0f)
-			]
-
-			+ SVerticalBox::Slot()
-			.VAlign(VAlign_Bottom)
-			.Padding(2.5f)
-			.FillHeight(0.2f)
-			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot()
-				.HAlign(HAlign_Left)
-				.VAlign(VAlign_Bottom)
+				SNew(SBox)
+				.Padding(FMargin(15.f, 15.f, 15.f, 15.f))
+				.Visibility(this, &SModioEditorUserAuthWidget::GetThrobberVisibility)
 				[
-					SNew(SButton)
-					.ContentPadding(ParentWindow->BottomButtonPadding)
-					.Text(LOCTEXT("Back", "Back"))
-					.OnClicked_Lambda([this]()
-					{ 
-						BackHandler.ExecuteIfBound();
-						return FReply::Handled();
-					})
-					.IsEnabled_Lambda([this]() { return !bIsLoading; })
+					SNew(SCircularThrobber)
+					.Radius(50.f)
 				]
 			]
 		]
 	];
 	// clang-format on
 
-	DrawThrobberWidget();
-	LoadModioSubsystem();
+	DrawLoginWidget();
 }
 
-void SModioEditorUserAuthWidget::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime,
-									  const float InDeltaTime)
+SModioEditorUserAuthWidget::~SModioEditorUserAuthWidget()
 {
-	if (ModioSubsystem && !ModioSubsystem->IsUsingBackgroundThread())
+	// Closing the dialog mid-request means the result callback never runs, so we dismiss pending toasts here
+	if (ToastNotification.IsValid() && ToastNotification->GetCompletionState() == SNotificationItem::CS_Pending)
 	{
-		ModioSubsystem->RunPendingHandlers();
+		ToastNotification->SetCompletionState(SNotificationItem::CS_None);
+		ToastNotification->ExpireAndFadeout();
 	}
 }
 
@@ -104,42 +99,6 @@ void SModioEditorUserAuthWidget::UnloadResources()
 	RootWidget = nullptr;
 	ModioEmailEditableTextBox = nullptr;
 	ModioAuthenticationCodeEditableTextBox = nullptr;
-}
-
-void SModioEditorUserAuthWidget::LoadModioSubsystem()
-{
-	FModioInitializeOptions InitializeOptions = UModioSDKLibrary::GetProjectInitializeOptions();
-
-	if (GEngine)
-	{
-		ModioSubsystem = GEngine->GetEngineSubsystem<UModioSubsystem>();
-		if (ModioSubsystem)
-		{
-			ModioSubsystem->InitializeAsync(InitializeOptions, FOnErrorOnlyDelegateFast::CreateRaw(
-																   this, &SModioEditorUserAuthWidget::OnInitCallback));
-		}
-	}
-}
-
-void SModioEditorUserAuthWidget::OnInitCallback(FModioErrorCode ErrorCode)
-{
-	if (!ErrorCode.GetValue() ||
-		UModioErrorConditionLibrary::ErrorCodeMatches(ErrorCode, EModioErrorCondition::SDKAlreadyInitialized))
-	{
-		UE_LOG(LogTemp, Display,
-			   TEXT("ModioSubsystem - UserAuthWidget - OnInitCallback - ModioSubsystem initialized."));
-		ModioSubsystem->VerifyUserAuthenticationAsync(
-			FOnErrorOnlyDelegateFast::CreateRaw(this, &SModioEditorUserAuthWidget::OnUserAuthCheckResponse));
-	}
-	else
-	{
-		UE_LOG(LogTemp, Error,
-			   TEXT("ModioSubsystem - UserAuthWidget - OnInitCallback - Could not initialize ModioSubsystem - "
-					"ErrorCode: %d | "
-					"ErrorMessage: %s"),
-			   ErrorCode.GetValue(), *ErrorCode.GetErrorMessage());
-		WindowManager::Get().CloseWindow();
-	}
 }
 
 void SModioEditorUserAuthWidget::ClearAllWidgets()
@@ -157,38 +116,18 @@ void SModioEditorUserAuthWidget::ClearAllWidgets()
 
 void SModioEditorUserAuthWidget::DrawThrobberWidget()
 {
-	ClearAllWidgets();
-
 	bIsLoading = true;
-
-	// clang-format off
-	RootWidget->AddSlot()
-		.Padding(FMargin(15.f, 15.f, 15.f, 15.f))
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		[
-			SNew(SCircularThrobber)
-			.Radius(50.f)
-		];
-	// clang-format on
 }
 
-void SModioEditorUserAuthWidget::OnUserAuthCheckResponse(FModioErrorCode ErrorCode)
+EVisibility SModioEditorUserAuthWidget::GetStepVisibility() const
 {
-	if (ErrorCode.GetValue() == 0)
-	{
-		OnAuthenticationComplete.ExecuteIfBound(AuthenticationResult);
-	}
-	else
-	{
-		DrawLoginWidget();
-	}
+	// Hidden rather than collapsed so the step still takes up its space while the throbber is shown
+	return bIsLoading ? EVisibility::Hidden : EVisibility::Visible;
 }
 
-FReply SModioEditorUserAuthWidget::OnLoginLandingButtonClicked()
+EVisibility SModioEditorUserAuthWidget::GetThrobberVisibility() const
 {
-	DrawLoginWidget();
-	return FReply::Handled();
+	return bIsLoading ? EVisibility::Visible : EVisibility::Collapsed;
 }
 
 void SModioEditorUserAuthWidget::DrawLoginWidget()
@@ -196,137 +135,263 @@ void SModioEditorUserAuthWidget::DrawLoginWidget()
 	ClearAllWidgets();
 
 	// clang-format off
-	
 	RootWidget->AddSlot()
 	.AutoHeight()
 	.HAlign(HAlign_Fill)
 	[
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot()
-		.HAlign(HAlign_Fill)
-		.VAlign(VAlign_Center)
-		.Padding(0, 0, 0, 0)
+		.AutoHeight()
 		[
-			SNew(STextBlock)
-			.Text(LOCTEXT("EmailAuth", "Email Authentication"))
-			.Font(ParentWindow->HeaderLargeTextStyle)
-			.Justification(ETextJustify::Center)
-		]
-		+ SVerticalBox::Slot()
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		.Padding(0, 0, 0, 16)
-		[
-			SNew(SBox)
-			.VAlign(VAlign_Center)
-			.MinDesiredWidth(700.0f)
+			SNew(SBorder)
+			.BorderImage(FModioEditorWindowStyle::GetBrush(FModioEditorWindowStyle::BrushName_HeaderBackground))
+			.Padding(FMargin(8.f, 4.f))
 			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot()
-				.VAlign(VAlign_Center)
-				.AutoWidth()
-				[
-					SNew(STextBlock)
-					.Justification(ETextJustify::Left)
-					.Text(LOCTEXT("EnterEmail", "Enter your email address"))
-				]
-				+ SHorizontalBox::Slot()
-				.Padding(8, 0)
-				.FillWidth(0.9f)
-				.VAlign(VAlign_Center)
-				[
+				CreateLabelledInputRow(LOCTEXT("EmailAddress", "Email Address"),
 					SAssignNew(ModioEmailEditableTextBox, SEditableTextBox)
-					.MinDesiredWidth(256.f)
-				]
+					.Text(FText::FromString(PendingEmail))
+					.OnTextCommitted(this, &SModioEditorUserAuthWidget::OnEmailTextCommitted))
 			]
 		]
-		
-		+ SVerticalBox::Slot()
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		.Padding(0, 0, 0, 16)
-		[
-			SNew(SBox)
-			.MinDesiredWidth(500.0f)
-			.MinDesiredHeight(100.0f)
-			[
-				SNew(SButton)
-					.HAlign(HAlign_Center)
-					.VAlign(VAlign_Center)
-					.OnClicked(this, &SModioEditorUserAuthWidget::OnLoginButtonClicked)
-					.Text(LOCTEXT("SendCode", "Send Code"))
-			]
-		]
-		+ SVerticalBox::Slot()
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		[
-			SNew(SButton)
-			.HAlign(HAlign_Center)
-			.VAlign(VAlign_Center)
-			.ContentPadding(8.0f)
-			.OnClicked(this, &SModioEditorUserAuthWidget::OnAlreadyHaveCodeClicked)
-			.Text(LOCTEXT("AlreadyHaveCode", "I already have a code"))
 
+		+ SVerticalBox::Slot()
+		.AutoHeight()
+		.Padding(FMargin(0.f, 12.f, 0.f, 0.f))
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot()
+			.FillWidth(1.0f)
+			.HAlign(HAlign_Right)
+			.VAlign(VAlign_Center)
+			[
+				CreateTermsAndPrivacyLinks()
+			]
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
+			.VAlign(VAlign_Center)
+			.Padding(FMargin(12.f, 0.f, 0.f, 0.f))
+			[
+				CreateActionButton(LOCTEXT("HaveCode", "I have a code"),
+								   FModioEditorWindowStyle::ButtonStyleName_NavigationButton,
+								   FOnClicked::CreateSP(this, &SModioEditorUserAuthWidget::OnAlreadyHaveCodeClicked))
+			]
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
+			.VAlign(VAlign_Center)
+			.Padding(FMargin(6.f, 0.f, 0.f, 0.f))
+			[
+				CreateActionButton(LOCTEXT("SendCode", "Send Code"),
+								   FModioEditorWindowStyle::ButtonStyleName_NavigationButtonProminent,
+								   FOnClicked::CreateSP(this, &SModioEditorUserAuthWidget::OnLoginButtonClicked),
+								   TAttribute<bool>::CreateSP(this, &SModioEditorUserAuthWidget::CanSendCode))
+			]
 		]
 	];
+	// clang-format on
+}
 
+TSharedRef<SWidget> SModioEditorUserAuthWidget::CreateLabelledInputRow(const FText& Label,
+																	   const TSharedRef<SWidget>& Input)
+{
+	// clang-format off
+	return SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot()
+		.FillWidth(0.3f)
+		.HAlign(HAlign_Right)
+		.VAlign(VAlign_Center)
+		.Padding(FMargin(0.f, 0.f, 8.f, 0.f))
+		[
+			SNew(STextBlock)
+			.Font(FModioEditorWindowStyle::GetFontStyle(FModioEditorWindowStyle::FontName_Normal))
+			.Text(Label)
+		]
+		+ SHorizontalBox::Slot()
+		.FillWidth(0.55f)
+		.VAlign(VAlign_Center)
+		[
+			Input
+		]
+		+ SHorizontalBox::Slot()
+		.FillWidth(0.15f)
+		[
+			SNullWidget::NullWidget
+		];
+	// clang-format on
+}
+
+TSharedRef<SButton> SModioEditorUserAuthWidget::CreateActionButton(const FText& Label, FName ButtonStyleName,
+																   FOnClicked OnClicked, TAttribute<bool> IsEnabled)
+{
+	// clang-format off
+	return SNew(SButton)
+		.ButtonStyle(&FModioEditorWindowStyle::Get().GetWidgetStyle<FButtonStyle>(ButtonStyleName))
+		.ContentPadding(FMargin(10.f, 4.f))
+		.IsEnabled(IsEnabled)
+		.OnClicked(OnClicked)
+		[
+			SNew(STextBlock)
+			.Font(FModioEditorWindowStyle::GetFontStyle(FModioEditorWindowStyle::FontName_Button))
+			.Text(Label)
+		];
 	// clang-format on
 }
 
 FReply SModioEditorUserAuthWidget::OnAlreadyHaveCodeClicked()
 {
+	// Remember a typed-in email so the code step can offer to resend to it
+	PendingEmail = ModioEmailEditableTextBox->GetText().ToString().TrimStartAndEnd();
 	DrawAuthenticateWidget();
 	return FReply::Handled();
 }
 
-FReply SModioEditorUserAuthWidget::OnLoginButtonClicked()
+bool SModioEditorUserAuthWidget::CanSendCode() const
 {
-	if (ModioEmailEditableTextBox->GetText().ToString().IsEmpty())
+	return ModioEmailEditableTextBox.IsValid() &&
+		   IsPlausibleEmail(ModioEmailEditableTextBox->GetText().ToString().TrimStartAndEnd());
+}
+
+bool SModioEditorUserAuthWidget::IsPlausibleEmail(const FString& Email)
+{
+	// Deliberately basic test to catch typos like a missing @ or domain
+	int32 AtIndex = INDEX_NONE;
+	if (Email.Contains(TEXT(" ")) || !Email.FindLastChar(TEXT('@'), AtIndex) || AtIndex == 0)
 	{
-		FText Message = LOCTEXT("ModioLoginInvalid", "Unable to login, please enter a valid email address for mod.io!");
-		FMessageDialog::Open(EAppMsgType::Ok, Message);
-		WindowManager::Get().GetWindow()->BringToFront();
-		return FReply::Handled();
+		return false;
 	}
 
+	const FString Domain = Email.RightChop(AtIndex + 1);
+	int32 DotIndex = INDEX_NONE;
+	return Domain.FindLastChar(TEXT('.'), DotIndex) && DotIndex > 0 && DotIndex < Domain.Len() - 1;
+}
+
+FReply SModioEditorUserAuthWidget::OnLoginButtonClicked()
+{
+	if (CanSendCode())
+	{
+		RequestEmailAuthCode(ModioEmailEditableTextBox->GetText().ToString().TrimStartAndEnd());
+	}
+	return FReply::Handled();
+}
+
+void SModioEditorUserAuthWidget::OnEmailTextCommitted(const FText& InText, ETextCommit::Type CommitType)
+{
+	// Enter behaves like the button, including doing nothing while it is disabled
+	if (CommitType == ETextCommit::OnEnter)
+	{
+		OnLoginButtonClicked();
+	}
+}
+
+FReply SModioEditorUserAuthWidget::OnResendButtonClicked()
+{
+	RequestEmailAuthCode(PendingEmail);
+	return FReply::Handled();
+}
+
+void SModioEditorUserAuthWidget::RequestEmailAuthCode(const FString& Email)
+{
+	// The hidden step's text box can keep keyboard focus, so Enter could otherwise start a second request
+	if (bIsLoading)
+	{
+		return;
+	}
+
+	PendingEmail = Email;
 	DrawThrobberWidget();
+	UE_LOG(ModioEditor, Display, TEXT("Log In - Requesting one-time passcode for %s"), *Email);
+	ShowPendingToast(LOCTEXT("SendingPasscode", "Sending passcode..."));
 
 	ModioSubsystem->RequestEmailAuthCodeAsync(
-		FModioEmailAddress(ModioEmailEditableTextBox->GetText().ToString()),
-		FOnErrorOnlyDelegateFast::CreateRaw(this, &SModioEditorUserAuthWidget::OnRequestEmailAuthCodeCompleted));
-	return FReply::Handled();
+		FModioEmailAddress(Email),
+		FOnErrorOnlyDelegateFast::CreateSP(this, &SModioEditorUserAuthWidget::OnRequestEmailAuthCodeCompleted));
 }
 
 void SModioEditorUserAuthWidget::OnRequestEmailAuthCodeCompleted(FModioErrorCode ErrorCode)
 {
 	if (ErrorCode.GetValue() == 0)
 	{
+		UE_LOG(ModioEditor, Display, TEXT("Log In - One-time passcode sent to %s"), *PendingEmail);
+		ShowResultToast(LOCTEXT("PasscodeSentToast", "Passcode sent"),
+						FText::Format(LOCTEXT("PasscodeSentToastDetail", "Check {0} for your one-time passcode."),
+									  FText::FromString(PendingEmail)),
+						true);
 		DrawAuthenticateWidget();
 	}
-	else if (ErrorCode.GetValue() == 20993)
+	else if (UModioErrorConditionLibrary::ErrorCodeMatches(ErrorCode, EModioErrorCondition::UserAlreadyAuthenticatedError))
 	{
-		FText Message = FText::FromString("User already authenticated: " + ErrorCode.GetErrorMessage());
-		FMessageDialog::Open(EAppMsgType::Ok, Message);
-		OnAuthenticationComplete.ExecuteIfBound(ErrorCode);
+		UE_LOG(ModioEditor, Display, TEXT("Log In - A user is already logged in"));
+		FinishLogIn();
 	}
 	else
 	{
 		DrawLoginWidget();
 
-		FText Message = FText::FromString("Error, bad credentials: " + ErrorCode.GetErrorMessage());
-		FMessageDialog::Open(EAppMsgType::Ok, Message);
-		WindowManager::Get().GetWindow()->BringToFront();
+		UE_LOG(ModioEditor, Error, TEXT("Log In - Failed to send one-time passcode: %s"), *ErrorCode.GetErrorMessage());
+		ShowResultToast(LOCTEXT("SendPasscodeFailed", "Couldn't send passcode"), FText::GetEmpty(), false);
 	}
+}
+
+void SModioEditorUserAuthWidget::ShowPendingToast(const FText& Title)
+{
+	if (ToastNotification.IsValid())
+	{
+		ToastNotification->SetText(Title);
+		return;
+	}
+
+	// Not fire-and-forget: it must stay up until the result arrives so it can be updated to success or failure
+	FNotificationInfo Info(Title);
+	Info.bFireAndForget = false;
+	Info.Hyperlink = MakeOpenOutputLogDelegate();
+	Info.HyperlinkText = LOCTEXT("ShowOutputLog", "Show Output Log");
+	ToastNotification = EditorContext->ShowToastNotification(Info, SNotificationItem::CS_Pending);
+}
+
+void SModioEditorUserAuthWidget::ShowResultToast(const FText& Title, const FText& SubText, bool bSuccess)
+{
+	// Links to the output log for details instead of interrupting with a modal dialog
+	const FText LinkText = LOCTEXT("ShowOutputLog", "Show Output Log");
+	const FSimpleDelegate OpenOutputLog = MakeOpenOutputLogDelegate();
+	const SNotificationItem::ECompletionState CompletionState =
+		bSuccess ? SNotificationItem::CS_Success : SNotificationItem::CS_Fail;
+	const float ExpireDuration = bSuccess ? 3.0f : 8.0f;
+
+	// Reuse the in-progress toast if there is one, otherwise raise a new one
+	if (ToastNotification.IsValid())
+	{
+		ToastNotification->SetText(Title);
+		ToastNotification->SetSubText(SubText);
+		ToastNotification->SetHyperlink(OpenOutputLog, LinkText);
+		ToastNotification->SetCompletionState(CompletionState);
+		ToastNotification->SetExpireDuration(ExpireDuration);
+		ToastNotification->ExpireAndFadeout();
+	}
+	else
+	{
+		FNotificationInfo Info(Title);
+		Info.SubText = SubText;
+		Info.Hyperlink = OpenOutputLog;
+		Info.HyperlinkText = LinkText;
+		Info.ExpireDuration = ExpireDuration;
+		Info.bUseSuccessFailIcons = true;
+		EditorContext->ShowToastNotification(Info, CompletionState);
+	}
+
+	ToastNotification.Reset();
 }
 
 void SModioEditorUserAuthWidget::DrawAuthenticateWidget()
 {
 	ClearAllWidgets();
 
-	// clang-format off
-	FSlateFontInfo CodeFont = ParentWindow->GetTextStyle("EmbossedText", "Bold", 40);
-	CodeFont.LetterSpacing = 75;
+	// Arriving via "I have a code" without an email means we didn't send anything and have nowhere to resend to
+	const bool bCanResend = !PendingEmail.IsEmpty();
+	// Naming the address makes a mistyped email obvious, and "Change email" below gets back to fix it
+	const FText Prompt =
+		bCanResend
+			? FText::Format(LOCTEXT("PasscodeSent", "We sent a One-Time Passcode to {0}. Please enter it to continue."),
+							FText::FromString(PendingEmail))
+			: LOCTEXT("PasscodeEnter", "Enter the One-Time Passcode from your email to continue.");
 
 	// clang-format off
 	RootWidget->AddSlot()
@@ -335,101 +400,126 @@ void SModioEditorUserAuthWidget::DrawAuthenticateWidget()
 	[
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot()
-		.HAlign(HAlign_Fill)
-		.VAlign(VAlign_Center)
-		.Padding(0, 0, 0, 32)
-		[
-			SNew(STextBlock)
-			.Text(LOCTEXT("EmailAuth", "Email Authentication"))
-			.Font(ParentWindow->HeaderLargeTextStyle)
-			.Justification(ETextJustify::Center)
-		]
-		+ SVerticalBox::Slot()
-		.HAlign(HAlign_Fill)
-		.VAlign(VAlign_Center)
 		.AutoHeight()
-		.Padding(0, 0, 0, 8)
 		[
-			SNew(STextBlock)
-			.Text(LOCTEXT("EnterCode", "Enter Authentication Code"))
-			.Font(ParentWindow->GetTextStyle("EmbossedText", "Normal", 10))
-			.Justification(ETextJustify::Center)
-		]
-		+ SVerticalBox::Slot()
-		.HAlign(HAlign_Center)
-		.AutoHeight()
-		.Padding(0, 0, 0, 0)
-		[
-			SNew(SBox)
-			.MinDesiredWidth(300.0f)
-			.MinDesiredHeight(80.0f)
+			SNew(SBorder)
+			.BorderImage(FModioEditorWindowStyle::GetBrush(FModioEditorWindowStyle::BrushName_HeaderBackground))
+			.Padding(FMargin(8.f, 8.f))
 			[
-				SAssignNew(ModioAuthenticationCodeEditableTextBox, SEditableTextBox)
-				.Font(CodeFont)
-				.OnTextChanged(this, &SModioEditorUserAuthWidget::OnAuthCodeTextChanged)
-				.Justification(ETextJustify::Center)
-				.MinDesiredWidth(256.f)
-			]
-		]
-		+ SVerticalBox::Slot()
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		.Padding(24.0f)
-		.AutoHeight()
-		[
-			SNew(SBox)		
-			.MinDesiredWidth(500.0f)
-			.MinDesiredHeight(50.0f)
-			[
-				SNew(SButton)
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot()
+				.AutoHeight()
 				.HAlign(HAlign_Center)
-				.VAlign(VAlign_Center)
-				.ContentPadding(12.0f)
-				.OnClicked(this, &SModioEditorUserAuthWidget::OnAuthenticateButtonClicked)
-				.Text(LOCTEXT("SubmitCode", "Submit Code"))
+				.Padding(FMargin(0.f, 0.f, 0.f, 8.f))
+				[
+					SNew(STextBlock)
+					.Font(FModioEditorWindowStyle::GetFontStyle(FModioEditorWindowStyle::FontName_Normal))
+					.Text(Prompt)
+				]
+				+ SVerticalBox::Slot()
+				.AutoHeight()
+				[
+					CreateLabelledInputRow(LOCTEXT("OneTimePasscode", "One-Time Passcode"),
+						SAssignNew(ModioAuthenticationCodeEditableTextBox, SEditableTextBox)
+						.OnTextChanged(this, &SModioEditorUserAuthWidget::OnAuthCodeTextChanged)
+						.OnTextCommitted(this, &SModioEditorUserAuthWidget::OnAuthCodeTextCommitted))
+				]
 			]
 		]
-		+ SVerticalBox::Slot()
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		.Padding(24.0f)
-		[
-			SNew(SBox)		
-			.MinDesiredWidth(300.0f)
-			.MinDesiredHeight(50.0f)
-			[
-				SNew(SButton)
-				.HAlign(HAlign_Center)
-				.VAlign(VAlign_Center)
-				.ContentPadding(8.0f)
-				.OnClicked(this, &SModioEditorUserAuthWidget::OnUseDifferentEmailClicked)
-				.Text(LOCTEXT("DifferentEmail", "Enter a different email"))
-			]
 
+		+ SVerticalBox::Slot()
+		.AutoHeight()
+		.Padding(FMargin(0.f, 12.f, 0.f, 0.f))
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot()
+			.FillWidth(1.0f)
+			.HAlign(HAlign_Left)
+			.VAlign(VAlign_Center)
+			[
+				SNew(SHyperlink)
+				.Text(LOCTEXT("ChangeEmail", "Change email"))
+				.OnNavigate(this, &SModioEditorUserAuthWidget::OnChangeEmailClicked)
+			]
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
+			.VAlign(VAlign_Center)
+			[
+				CreateActionButton(LOCTEXT("Resend", "Resend"),
+								   FModioEditorWindowStyle::ButtonStyleName_NavigationButton,
+								   FOnClicked::CreateSP(this, &SModioEditorUserAuthWidget::OnResendButtonClicked),
+								   bCanResend)
+			]
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
+			.VAlign(VAlign_Center)
+			.Padding(FMargin(6.f, 0.f, 0.f, 0.f))
+			[
+				CreateActionButton(LOCTEXT("Verify", "Verify"),
+								   FModioEditorWindowStyle::ButtonStyleName_NavigationButtonProminent,
+								   FOnClicked::CreateSP(this, &SModioEditorUserAuthWidget::OnAuthenticateButtonClicked),
+								   TAttribute<bool>::CreateSP(this, &SModioEditorUserAuthWidget::CanVerifyCode))
+			]
 		]
 	];
 	// clang-format on
 }
 
-FReply SModioEditorUserAuthWidget::OnUseDifferentEmailClicked()
+void SModioEditorUserAuthWidget::OnChangeEmailClicked()
 {
+	// The email step is pre-filled with PendingEmail, so a typo can be fixed in place
 	DrawLoginWidget();
-	return FReply::Handled();
+}
+
+bool SModioEditorUserAuthWidget::CanVerifyCode() const
+{
+	return ModioAuthenticationCodeEditableTextBox.IsValid() &&
+		   ModioAuthenticationCodeEditableTextBox->GetText().ToString().Len() == AuthCodeLength;
 }
 
 FReply SModioEditorUserAuthWidget::OnAuthenticateButtonClicked()
 {
+	if (bIsLoading || !CanVerifyCode())
+	{
+		return FReply::Handled();
+	}
+
 	DrawThrobberWidget();
+
+	UE_LOG(ModioEditor, Display, TEXT("Log In - Verifying one-time passcode"));
+	ShowPendingToast(LOCTEXT("LoggingIn", "Logging in..."));
 
 	ModioSubsystem->AuthenticateUserEmailAsync(
 		FModioEmailAuthCode(ModioAuthenticationCodeEditableTextBox->GetText().ToString()),
-		FOnErrorOnlyDelegateFast::CreateRaw(this, &SModioEditorUserAuthWidget::OnAuthCodeCompleted));
+		FOnErrorOnlyDelegateFast::CreateSP(this, &SModioEditorUserAuthWidget::OnAuthCodeCompleted));
 	return FReply::Handled();
+}
+
+void SModioEditorUserAuthWidget::OnAuthCodeTextCommitted(const FText& InText, ETextCommit::Type CommitType)
+{
+	if (CommitType == ETextCommit::OnEnter)
+	{
+		OnAuthenticateButtonClicked();
+	}
 }
 
 void SModioEditorUserAuthWidget::OnAuthCodeTextChanged(const FText& InText) const
 {
-	ModioAuthenticationCodeEditableTextBox->SetText(FText::FromString(InText.ToString().Left(5).ToUpper()));
+	ModioAuthenticationCodeEditableTextBox->SetText(
+		FText::FromString(InText.ToString().Left(AuthCodeLength).ToUpper()));
+}
+
+void SModioEditorUserAuthWidget::FinishLogIn()
+{
+	const TOptional<FModioUser> CurrentUser = ModioSubsystem->QueryUserProfile();
+	UE_LOG(ModioEditor, Display, TEXT("Log In - Logged in as %s"),
+		   CurrentUser.IsSet() ? *CurrentUser->Username : TEXT("<unknown user>"));
+	const FText SubText = CurrentUser.IsSet() ? FText::Format(LOCTEXT("LoggedInAs", "Logged in as {0}"),
+															  FText::FromString(CurrentUser->Username))
+											  : FText::GetEmpty();
+	ShowResultToast(LOCTEXT("LogInSucceeded", "Log in successful"), SubText, true);
+
+	OnAuthenticationComplete.ExecuteIfBound(FModioErrorCode());
 }
 
 void SModioEditorUserAuthWidget::OnAuthCodeCompleted(FModioErrorCode ErrorCode)
@@ -437,38 +527,36 @@ void SModioEditorUserAuthWidget::OnAuthCodeCompleted(FModioErrorCode ErrorCode)
 	AuthenticationResult = ErrorCode;
 	if (ErrorCode == 0)
 	{
-		ParentWindow->DrawToolLanding();
+		FinishLogIn();
 	}
 	else
 	{
+		// Keep the user on the passcode step with what they entered, so a typo can be corrected rather than retyped
+		const FText EnteredCode = ModioAuthenticationCodeEditableTextBox->GetText();
 		DrawAuthenticateWidget();
+		ModioAuthenticationCodeEditableTextBox->SetText(EnteredCode);
 
-		FText Message = FText::FromString("Error: " + ErrorCode.GetErrorMessage());
-		FMessageDialog::Open(EAppMsgType::Ok, Message);
-		WindowManager::Get().GetWindow()->BringToFront();
+		UE_LOG(ModioEditor, Error, TEXT("Log In - Failed to authenticate with one-time passcode: %s"),
+			   *ErrorCode.GetErrorMessage());
+		ShowResultToast(LOCTEXT("LogInFailed", "Log in failed"), FText::GetEmpty(), false);
 	}
 }
 
 TSharedRef<SWidget> SModioEditorUserAuthWidget::CreateTermsAndPrivacyLinks()
 {
+	FTextBlockStyle LegalTextStyle = FAppStyle::Get().GetWidgetStyle<FTextBlockStyle>("NormalText");
+	LegalTextStyle.SetFont(FModioEditorWindowStyle::GetFontStyle(FModioEditorWindowStyle::FontName_SubText));
+
+	// Kept as a single rich text string so translators can reorder the sentence around the links
 	// clang-format off
-	return SNew(SHorizontalBox) 
-		+ SHorizontalBox::Slot()
-		.AutoWidth()
-		.Padding(FMargin(15.f, 0.f, 15.f, 0.f))
-		[
-			SNew(SHyperlink)
-			.Text(LOCTEXT("ModioTermsAndConditions", "Terms & Conditions"))
-			.OnNavigate(this, &SModioEditorUserAuthWidget::LaunchTermsUrl)
-		] 
-		+ SHorizontalBox::Slot()
-		.AutoWidth()
-		.Padding(FMargin(15.f, 0.f, 15.f, 0.f))
-		[
-			SNew(SHyperlink)
-			.Text(LOCTEXT("ModioPrivacyPolicy", "Privacy Policy"))
-			.OnNavigate(this, &SModioEditorUserAuthWidget::LaunchPrivacyUrl)
-		];
+	return SNew(SRichTextBlock)
+		.TextStyle(&LegalTextStyle)
+		.Text(LOCTEXT("ModioTermsAgreement",
+					  "By continuing you agree to the <a id=\"terms\">Terms of Use</> and <a id=\"privacy\">Privacy Policy</>."))
+		+ SRichTextBlock::HyperlinkDecorator(TEXT("terms"), FSlateHyperlinkRun::FOnClick::CreateSPLambda(this,
+			[this](const FSlateHyperlinkRun::FMetadata&) { LaunchTermsUrl(); }))
+		+ SRichTextBlock::HyperlinkDecorator(TEXT("privacy"), FSlateHyperlinkRun::FOnClick::CreateSPLambda(this,
+			[this](const FSlateHyperlinkRun::FMetadata&) { LaunchPrivacyUrl(); }));
 	// clang-format on
 }
 

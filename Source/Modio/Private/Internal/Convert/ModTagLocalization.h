@@ -11,7 +11,7 @@
 #pragma once
 #include "Internal/ModioConvert.h"
 #include "ModioSDK.h"
-#include "Types/ModioModTagInfo.h"
+#include "Types/ModioTagInfo.h"
 
 FORCEINLINE FModioModTagLocalizationData ToUnreal(const Modio::ModTagLocalizationData& In)
 {

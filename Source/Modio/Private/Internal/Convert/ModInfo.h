@@ -30,6 +30,7 @@ FORCEINLINE FModioModInfo ToUnreal(const Modio::ModInfo& In)
 	Out.ProfileDescription = ToUnreal(In.ProfileDescription);
 	Out.ProfileDescriptionPlaintext = ToUnreal(In.ProfileDescriptionPlaintext);
 	Out.ProfileURL = ToUnreal(In.ProfileURL);
+	Out.HomepageURL = ToUnreal(In.HomepageURL);
 	Out.ProfileSubmittedBy = ToUnreal(In.ProfileSubmittedBy);
 	Out.ProfileDateAdded = ToUnrealDateTime(In.ProfileDateAdded);
 	Out.ProfileDateUpdated = ToUnrealDateTime(In.ProfileDateUpdated);

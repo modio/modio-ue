@@ -14,6 +14,11 @@
 #include "ModioSDK.h"
 #include "Types/ModioFilterParams.h"
 
+namespace Modio
+{
+	struct ProfileMaturity;
+}
+
 MODIO_BEGIN_CONVERT_SWITCHES
 FORCEINLINE Modio::FilterParams::SortDirection ToModio(EModioSortDirection SortDirection)
 {
@@ -140,6 +145,10 @@ inline EModioMaturityFlags ToUnreal(const Modio::MaturityOption& In)
 {
 	// flag enum, so static_cast it is
 	return static_cast<EModioMaturityFlags>(In);
+}
+inline EModioMaturityFlags ToUnreal(const Modio::ProfileMaturity& In)
+{
+	return static_cast<EModioMaturityFlags>(In.RawValue());
 }
 inline EModioRevenueFilterType ToUnreal(const Modio::FilterParams::RevenueFilterType& In)
 {

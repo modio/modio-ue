@@ -64,9 +64,11 @@ FORCEINLINE Modio::AuthenticationParams ToModio(const FModioAuthenticationParams
 {
 	Modio::AuthenticationParams Params;
 	Params.AuthToken = ToModio(FGenericPlatformHttp::UrlEncode(UnrealParams.AuthToken));
+	Params.bURLEncodeAuthToken = UnrealParams.bURLEncodeAuthToken;
 	Params.UserEmail = UnrealParams.UserEmail.TrimStartAndEnd().IsEmpty()
 		                   ? Modio::Optional<std::string>(ToModio(UnrealParams.UserEmail))
 		                   : Modio::Optional<std::string>();
+	Params.bURLEncodeEmail = UnrealParams.bURLEncodeEmail;
 	Params.bUserHasAcceptedTerms = UnrealParams.bUserHasAcceptedTerms;
 	Params.ExtendedParameters = ToModio(UnrealParams.ExtendedParameters);
 

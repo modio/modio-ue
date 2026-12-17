@@ -1,5 +1,5 @@
 /*
- *  Copyright (C) 2024 mod.io Pty Ltd. <https://mod.io>
+ *  Copyright (C) 2024-2026 mod.io Pty Ltd. <https://mod.io>
  *
  *  This file is part of the mod.io UE Plugin.
  *
@@ -15,7 +15,7 @@
 #include "ModioOpenEditorWidgetAction.generated.h"
 
 /** Opens an Editor Utility Widget
- *		Requres argument of the path to the widget to open.
+ *		Requires argument of the path to the widget to open.
  */
 UCLASS()
 class MODIOEDITOR_API UModioOpenEditorWidgetAction : public UModioStaticExecutionBase
@@ -23,5 +23,4 @@ class MODIOEDITOR_API UModioOpenEditorWidgetAction : public UModioStaticExecutio
 	GENERATED_BODY()
 
 	virtual bool ExecuteAction(FString Args) const override;
-	
 };

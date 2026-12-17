@@ -39,9 +39,9 @@ FString UModioCommonTypesLibrary::Conv_ApiKeyToString(FModioApiKey ApiKey)
 	return ApiKey.ToString();
 }
 
-FModioEmailAddress UModioCommonTypesLibrary::Conv_StringToEmailAddress(const FString& Email)
+FModioEmailAddress UModioCommonTypesLibrary::Conv_StringToEmailAddress(const FString& Email, bool bShouldURLEncode)
 {
-	return FModioEmailAddress(Email);
+	return FModioEmailAddress(Email, bShouldURLEncode);
 }
 
 FModioEmailAuthCode UModioCommonTypesLibrary::Conv_StringToEmailAuthCode(const FString& AuthCode)

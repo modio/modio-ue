@@ -246,11 +246,18 @@ struct MODIO_API FModioGameInfo
 
 	/**
 	 * @docpublic
-	 * @brief Tags available for this game
+	 * @brief Tags available for mods belonging to this game
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "mod.io|GameInfo")
-	TArray<FModioModTagInfo> TagOptions;
+	TArray<FModioTagInfo> TagOptions;
 
+	/**
+	 * @docpublic
+	 * @brief Tags available for collections belonging to this game
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "mod.io|GameInfo")
+	TArray<FModioTagInfo> CollectionTagOptions;
+	
 	/**
 	 * @docpublic
 	 * @brief Placements available for this game

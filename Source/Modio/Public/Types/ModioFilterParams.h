@@ -96,6 +96,21 @@ enum class EModioFilterTimespan : uint8
 
 /**
  * @docpublic
+ * @brief Enum indicating display size options
+ */
+UENUM(BlueprintType)
+enum class EModioDisplaySize : uint8
+{
+	/** Small size (default)) */
+	Small = 0,
+	/** Medium size */
+	Medium = 1,
+	/** Large size */
+	Large = 2
+};
+
+/**
+ * @docpublic
  * @brief Class storing a set of filter parameters for use in [`ListAllModsAsync`](#listallmodsasync)
  */
 USTRUCT(BlueprintType)
@@ -295,6 +310,7 @@ public:
 
 	EModioSortDirection Direction = EModioSortDirection::Ascending;
 	EModioSortFieldType SortField = EModioSortFieldType::ID;
+	EModioDisplaySize DisplaySize = EModioDisplaySize::Small;
 	TArray<FString> SearchKeywords;
 	TOptional<FDateTime> DateRangeBegin;
 	TOptional<FDateTime> DateRangeEnd;
@@ -363,6 +379,13 @@ struct MODIO_API FModioPresetFilterParams
 	UPROPERTY(BlueprintReadWrite, EditDefaultsOnly, Category = "FModioPresetFilterParams")
 	EModioRevenueFilterType RevenueField = EModioRevenueFilterType::FreeAndPaid;
 
+
+	/**
+	 * @docpublic
+	 * @brief Field to use for display size (default is small)
+	 */
+	UPROPERTY(BlueprintReadWrite, EditDefaultsOnly, Category = "FModioPresetFilterParams")
+	EModioDisplaySize DisplaySize = EModioDisplaySize::Small;
 
 	/**
 	 * @docpublic

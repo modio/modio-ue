@@ -70,4 +70,18 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "mod.io|Content Reporting")
 	static FModioReportParams MakeReportForMod(FModioModID Mod, EModioReportType Type, FString ReportDescription,
 											   FString ReporterName, FString ReporterContact);
+
+	/**
+	 * @docpublic
+	 * @brief Creates a content report for a resource.
+	 * @param Resource The ID of the content being reported
+	 * @param Type The nature of the content report (e.g., abuse, inappropriate content)
+	 * @param ReportDescription A description of why the content is being reported
+	 * @param ReporterName Name of the submitting user. Recommended for DMCA reports, but may be empty
+	 * @param ReporterContact Contact details of the submitting user. Recommended for DMCA reports, but may be empty
+	 * @return A struct containing the report parameters
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "mod.io|Content Reporting")
+	static FModioReportParams MakeReportForResource(FModioResourceID Resource, EModioReportType Type,
+											 FString ReportDescription, FString ReporterName, FString ReporterContact);
 };

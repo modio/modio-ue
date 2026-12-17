@@ -16,6 +16,7 @@
 #include "Internal/Convert/Logo.h"
 #include "Internal/Convert/OtherUrl.h"
 #include "Internal/Convert/Placements.h"
+#include "Internal/Convert/TagInfo.h"
 #include "Internal/Convert/Theme.h"
 #include "Internal/ModioConvert.h"
 #include "ModioSDK.h"
@@ -48,7 +49,8 @@ FORCEINLINE FModioGameInfo ToUnreal(const Modio::GameInfo& In)
 	Out.GameMaturityOptions = ToUnreal<EGameMaturityFlags, Modio::GameMaturityOptions>(In.MaturityOptions);
 	Out.VirtualTokenName = ToUnreal(In.VirtualTokenName);
 	Out.PlatformSupport = ToUnreal<FModioGamePlatform>(In.PlatformSupport);
-	Out.TagOptions = ToUnreal<FModioModTagInfo>(In.TagOptions);
+	Out.TagOptions = ToUnreal<FModioTagInfo>(In.TagOptions);
+	Out.CollectionTagOptions = ToUnreal<FModioTagInfo>(In.CollectionTagOptions);
 	Out.Placements = ToUnreal<FModioPlacement>(In.Placements);
 	Out.CloudCookingStatus = ToUnreal(In.CloudCookingStatus);
 

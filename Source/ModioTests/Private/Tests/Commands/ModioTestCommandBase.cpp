@@ -82,7 +82,6 @@ bool FModioTestLatentCommandBase::Update()
 
 				return false;
 			}
-			break;
 		case LatentCommandState::Complete:
 			return true;
 	}

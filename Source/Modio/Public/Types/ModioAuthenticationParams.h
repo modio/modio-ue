@@ -85,4 +85,19 @@ struct MODIO_API FModioAuthenticationParams
 	 */
 	UPROPERTY(BlueprintReadWrite, EditInstanceOnly, Category = "mod.io|Authentication")
 	TMap<FString, FString> ExtendedParameters;
+
+	/**
+	 * @docpublic
+	 * @brief bURLEncodeAuthToken Boolean value to let the SDK know if the AuthToken requires
+	 * URL encoding before sending the string to the mod.io API. By default, it would not
+	 * perform URL encoding.
+	 */
+	bool bURLEncodeAuthToken = false;
+
+	/**
+	 * @docpublic
+	 * @brief bURLEncodeEmail Boolean value to let the SDK know if the UserEmail requires
+	 * URL encoding before sending the string to the mod.io API. By default, it will perform URL encoding.
+	 */
+	bool bURLEncodeEmail = true;
 };

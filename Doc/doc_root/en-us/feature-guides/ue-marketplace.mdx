@@ -274,3 +274,30 @@ void UModioManager::OnRefreshUserEntitlementsCallback(FModioErrorCode ErrorCode,
 
 After entitlements are refreshed successfully any classes properly implementing the `ModioUIWalletBalanceUpdatedEventReceiver` interface will receive the updated balance.
 
+### Naming platform store products for USD Marketplace (SKUs)
+
+When a player buys UGC with real currency on a native platform store, the platform processes the purchase of a **virtual currency product (SKU)**. The SKU is then redeemed for the UGC. Because of this, the platform store shows the **SKU name, not the UGC name** in:
+
+* Purchase confirmation emails sent by the platform
+* Transaction history on the console and on the player's platform account
+* Platform receipts
+
+:::important
+You are responsible for naming SKUs. Players will see SKU names in purchase confirmation emails and transaction history, so pick names that clearly describe what was bought.
+:::
+
+We recommend voucher-style names that state the price tier, for example:
+
+* `$4.99 UGC Voucher`
+* `$9.99 UGC Voucher`
+
+Avoid names that only show a virtual currency amount (for example, `500 Tokens`). Players may not connect that amount to the UGC they bought.
+
+### Making redemption clear at checkout
+
+If the player doesn't already have enough balance or a matching voucher, make it clear in your purchase UI that buying the item redeems a voucher. For example:
+
+> By purchasing, you are redeeming a **$4.99 UGC Voucher** for access to the following content: **UGC Name**
+
+This makes the in-game purchase match what the player later sees in emails and transaction history.
+

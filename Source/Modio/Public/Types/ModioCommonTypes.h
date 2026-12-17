@@ -1,5 +1,5 @@
 /*
- *  Copyright (C) 2024-2025 mod.io Pty Ltd. <https://mod.io>
+ *  Copyright (C) 2024-2026 mod.io Pty Ltd. <https://mod.io>
  *
  *  This file is part of the mod.io UE Plugin.
  *
@@ -13,6 +13,7 @@
 #include "Misc/EnumRange.h"
 
 #include "Types/ModioUnsigned64.h"
+#include "ModioReportParams.h"
 
 #include "ModioCommonTypes.generated.h"
 
@@ -22,11 +23,13 @@ namespace Modio
 	struct ModID;
 	struct ModCollectionID;
 	struct GameID;
+	struct GuideID;
 	struct FileMetadataID;
 	struct UserID;
 	struct EntitlementParams;
 	struct MetricsSessionParams;
 	struct Guid;
+	struct CookUuid;
 } // namespace Modio
 
 /**
@@ -369,6 +372,8 @@ private:
 
 	friend struct Modio::ModID ToModio(const FModioModID& In);
 	int64 ModID;
+
+	friend struct FModioResourceID;
 };
 
 template<>
@@ -552,6 +557,8 @@ private:
 
 	friend struct Modio::ModCollectionID ToModio(const FModioModCollectionID& In);
 	int64 ModCollectionID;
+
+	friend struct FModioResourceID;
 };
 
 template<>
@@ -1053,6 +1060,81 @@ struct MODIO_API FModioOptionalGuid
 
 /**
  * @docpublic
+ * @brief Strong type struct to wrap a Uuid uniquely identifying a mod file cook job
+ */
+USTRUCT(BlueprintType)
+struct MODIO_API FModioCookUuid
+{
+	GENERATED_BODY()
+
+	/**
+	 * @docpublic
+	 * @brief Default constructor without parameters
+	 */
+	FModioCookUuid() = default;
+
+	/**
+	 * @docpublic
+	 * @brief Preferred constructor with Uuid initialization parameter
+	 * @param InUuid Base Uuid to create this strong type
+	 */
+	explicit FModioCookUuid(const FString& InUuid) : InternalUuid(InUuid) {}
+
+	/**
+	 * @docpublic
+	 * @brief Transform a CookUuid into its string representation
+	 * @return String value of the stored CookUuid
+	 */
+	const FString& ToString() const
+	{
+		return InternalUuid;
+	}
+
+	/**
+	 * @docinternal
+	 * @brief Check whether the CookUuid holds a value
+	 * @return True if the CookUuid is not empty
+	 */
+	bool IsValid() const
+	{
+		return !InternalUuid.IsEmpty();
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Transform a CookUuid into its 32-bit integer representation
+	 */
+	friend uint32 GetTypeHash(const FModioCookUuid& In)
+	{
+		return GetTypeHash(In.InternalUuid);
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Comparison operator between CookUuid elements
+	 */
+	friend bool operator==(const FModioCookUuid& A, const FModioCookUuid& B)
+	{
+		return A.InternalUuid == B.InternalUuid;
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Comparison operator between CookUuid elements
+	 */
+	friend bool operator!=(const FModioCookUuid& A, const FModioCookUuid& B)
+	{
+		return A.InternalUuid != B.InternalUuid;
+	}
+
+private:
+	friend struct Modio::CookUuid ToModio(const FModioCookUuid& In);
+	UPROPERTY(EditAnywhere, meta = (AllowPrivateAccess = true), Category = "mod.io|CommonTypes")
+	FString InternalUuid;
+};
+
+/**
+ * @docpublic
  * @brief Strong type struct to wrap an email address
  */
 USTRUCT(BlueprintType)
@@ -1071,7 +1153,7 @@ struct MODIO_API FModioEmailAddress
 	 * @brief Preferred constructor with EmailAddress initialization parameter
 	 * @param InEmailAddress Base EmailAddress to create this strong type
 	 */
-	FModioEmailAddress(const FString& InEmailAddress);
+	FModioEmailAddress(const FString& InEmailAddress, bool bInURLEncode = true);
 
 	/**
 	 * @docpublic
@@ -1081,6 +1163,16 @@ struct MODIO_API FModioEmailAddress
 	const FString& ToString() const
 	{
 		return EmailAddress;
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Returns a Boolean representing if the EmailAddress should be URL encoded before sending to the API
+	 * @return Boolean value bURLEncode
+	 */
+	bool ShouldURLEncode() const
+	{
+		return bURLEncode;
 	}
 
 	/**
@@ -1095,6 +1187,8 @@ struct MODIO_API FModioEmailAddress
 
 private:
 	FString EmailAddress;
+
+	bool bURLEncode = true;
 };
 
 /**
@@ -1352,4 +1446,297 @@ private:
 	}
 
 	FString TokenPackID;
+};
+
+/**
+ * @docpublic
+ * @brief Strong type struct to wrap a resource ID
+ */
+USTRUCT(BlueprintType)
+struct MODIO_API FModioResourceID
+{
+	GENERATED_BODY()
+
+	/**
+	 * @brief Default constructor without parameters
+	 */
+	FModioResourceID() : ResourceID(INDEX_NONE) {}
+
+	/**
+	 * @docpublic
+	 * @brief Preferred constructor with ID initialization parameter
+	 * @param InResourceId ID of the resource used to create this strong type
+	 */
+	constexpr explicit FModioResourceID(int64 InResourceId) : ResourceID(InResourceId) {}
+
+	/**
+	 * @docpublic
+	 * @brief Copnstruct a ResourceID from a ModID
+	 * @param InModId ModID to create the resource from
+	 */
+	constexpr explicit FModioResourceID(FModioModID InModId) : ResourceID(InModId.ModID), Type(FModioReportParams::ResourceType::Mod) {}
+
+	/**
+	 * @docpublic
+	 * @brief Copnstruct a ResourceID from a ModCollectionID
+	 * @param InCollectionId CollectionID to create the resource from
+	 */
+	constexpr explicit FModioResourceID(FModioModCollectionID InCollectionId) : ResourceID(InCollectionId.ModCollectionID), Type(FModioReportParams::ResourceType::Collection) {}
+
+	/**
+	 * @docpublic
+	 * @brief Transform a ResourceID into its 32-bit integer representation
+	 * @param ModioResourceId Type for the ResourceID to read its hash from
+	 * @return unsigned 32-bit integer that matches the hash of the ResourceID provided
+	 */
+	MODIO_API friend uint32 GetTypeHash(FModioResourceID ModioResourceId);
+
+	/**
+	 * @docpublic
+	 * @brief Comparison operator between ResourceID elements
+	 */
+	MODIO_API friend bool operator==(FModioResourceID A, FModioResourceID B)
+	{
+		return A.Type == B.Type && A.ResourceID == B.ResourceID;
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Comparison operator between ResourceID elements
+	 */
+	MODIO_API friend bool operator!=(FModioResourceID A, FModioResourceID B)
+	{
+		return !(A == B);
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Less than operator between ResourceID elements
+	 */
+	friend bool operator<(FModioResourceID A, FModioResourceID B)
+	{
+		return A.ResourceID < B.ResourceID;
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Greater than operator between ResourceID elements
+	 */
+	friend bool operator>(FModioResourceID A, FModioResourceID B)
+	{
+		return A.ResourceID > B.ResourceID;
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Transform a ResourceID into its string representation
+	 * @return String value of the stored ResourceID
+	 */
+	FString ToString() const
+	{
+		return FString::Printf(TEXT("%lld"), ResourceID);
+	}
+
+	/**
+	 * @docinternal
+	 * @brief Compare the ResourceID to the invalid state
+	 * @return True if ResourceID is not invalid (INDEX_NONE)
+	 */
+	bool IsValid() const
+	{
+		return ResourceID != INDEX_NONE;
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Stream forward operator to pass the ResourceID along
+	 * @param Ar The archive class that receives information
+	 * @param ID The ResourceID to pass along this operator
+	 * @return FArchive The updated archive with the ResourceID passed along
+	 */
+	MODIO_API friend FArchive& operator<<(FArchive& Ar, FModioResourceID& ID)
+	{
+		return Ar << ID.ResourceID;
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Store this instance ResourceID into an archive
+	 * @param Ar The archive class that receives information
+	 * @return Always true when the ResourceID is forwarded to Ar
+	 */
+	bool Serialize(FArchive& Ar)
+	{
+		Ar << *this;
+		return true;
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Store this instance ResourceID into an archive with reference flag as parameter
+	 * @param Ar The archive class that receives information
+	 * @param Map A dictionary from indices for network communication
+	 * @param bOutSuccess Flag to signal the result of this operation, True when stored
+	 * @return Always true when the ResourceID is forwarded to Ar
+	 */
+	bool NetSerialize(FArchive& Ar, class UPackageMap* Map, bool& bOutSuccess)
+	{
+		Ar << *this;
+		bOutSuccess = true;
+		return true;
+	}
+
+private:
+
+	/**
+	 * @docinternal
+	 * @brief Function for retrieving the underlying value of an FModioResourceID for use in custom serialization.
+	 * Not recommended for any other use. FModioResourceID should be treated as opaque.
+	 * @param In the FModioTokenPackID to retrieve the value for
+	 * @return the underlying integer ID.
+	 */
+	MODIO_API friend int64 GetUnderlyingValue(const FModioResourceID& In)
+	{
+		return In.ResourceID;
+	}
+	
+	int64 ResourceID;
+	FModioReportParams::ResourceType Type;
+
+	friend struct FModioReportParams;
+	friend class UModioUISubsystem;
+};
+
+template<>
+struct TStructOpsTypeTraits<FModioResourceID> : public TStructOpsTypeTraitsBase2<FModioResourceID>
+{
+	enum
+	{
+		WithIdenticalViaEquality = true,
+		WithSerializer = true,
+		WithNetSerializer = true
+	};
+};
+
+/**
+ * @docpublic
+ * @brief Strong type struct to wrap a GuideID to uniquely identify a single Guide in mod.io
+ */
+USTRUCT(BlueprintType, meta = (HasNativeMake = "/Script/Modio.ModioCommonTypesLibrary:MakeGuideId"))
+struct MODIO_API FModioGuideID
+{
+	GENERATED_BODY()
+
+	/**
+	 * @docpublic
+	 * @brief Default constructor without parameters
+	 */
+	FModioGuideID();
+
+	/**
+	 * @docpublic
+	 * @brief Preferred constructor with GuideID initialization parameter
+	 * @param InGuideId Base GuideID to create this strong type
+	 */
+	constexpr explicit FModioGuideID(int64 InGuideId) : GuideId(InGuideId) {}
+
+	/**
+	 * @docpublic
+	 * @brief Transform a GuideID into its 32-bit integer representation
+	 * @param ModioGuideId String type for the GuideID to read its hash from
+	 * @return unsigned 32-bit integer that matches the hash of the GuideID provided
+	 */
+	MODIO_API friend uint32 GetTypeHash(FModioGuideID ModioGuideId);
+
+	/**
+	 * @docpublic
+	 * @brief Comparison operator between GuideID elements
+	 */
+	MODIO_API friend bool operator==(FModioGuideID A, FModioGuideID B)
+	{
+		return A.GuideId == B.GuideId;
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Transform a GuideID into its string representation
+	 * @return String value of the stored GuideID
+	 */
+	FString ToString() const
+	{
+		return FString::Printf(TEXT("%lld"), GuideId);
+	}
+
+	/**
+	 * @docinternal
+	 * @brief Compare the GuideID to the invalid state defined by the SDK
+	 * @return True if the GuideID is not in its invalid state
+	 */
+	bool IsValid() const
+	{
+		return GuideId != InvalidGuideID().GuideId;
+	}
+
+	/**
+	 * @docpublic
+	 * @brief An always invalid GuideID, helpful to compare against other GuideIDs
+	 * @return An invalid FModioGuideID instance
+	 */
+	static FModioGuideID InvalidGuideID();
+
+	/**
+	 * @docpublic
+	 * @brief Stream forward operator to pass the GuideID along
+	 * @param Ar The archive class that receives information
+	 * @param ID The GuideID to pass along this operator
+	 * @return FArchive The updated archive with the GuideID passed along
+	 */
+	MODIO_API friend FArchive& operator<<(FArchive& Ar, FModioGuideID& ID)
+	{
+		return Ar << ID.GuideId;
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Store this instance GuideID into an archive
+	 * @param Ar The archive class that receives information
+	 * @return Always true when the GuideID is forwarded to Ar
+	 */
+	bool Serialize(FArchive& Ar)
+	{
+		Ar << *this;
+		return true;
+	}
+
+	/**
+	 * @docpublic
+	 * @brief Store this instance GuideID into an archive with reference flag as parameter
+	 * @param Ar The archive class that receives information
+	 * @param Map A dictionary from indices for network communication
+	 * @param bOutSuccess Flag to signal the result of this operation, True when stored
+	 * @return Always true when the GuideID is forwarded to Ar
+	 */
+	bool NetSerialize(FArchive& Ar, class UPackageMap* Map, bool& bOutSuccess)
+	{
+		Ar << *this;
+		bOutSuccess = true;
+		return true;
+	}
+
+private:
+	friend struct FModioGuideIDStructCustomization;
+	friend struct Modio::GuideID ToModio(const FModioGuideID& In);
+	UPROPERTY(EditAnywhere, meta = (AllowPrivateAccess = true), Category = "mod.io|CommonTypes")
+	int64 GuideId;
+};
+
+template<>
+struct TStructOpsTypeTraits<FModioGuideID> : public TStructOpsTypeTraitsBase2<FModioGuideID>
+{
+	enum
+	{
+		WithIdenticalViaEquality = true,
+		WithSerializer = true,
+		WithNetSerializer = true
+	};
 };

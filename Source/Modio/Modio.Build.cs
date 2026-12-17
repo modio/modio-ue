@@ -356,7 +356,7 @@ public class Modio : ModuleRules
                         MergedConfig.PlatformSpecificDefines.AddRange(CurrentConfig.PlatformSpecificDefines);
                         MergedConfig.ModuleDependencies.AddRange(CurrentConfig.ModuleDependencies);
                         MergedConfig.SystemLibraryDependencies.AddRange(CurrentConfig.SystemLibraryDependencies);
-}
+                    }
                 }
             }
         }
@@ -476,34 +476,54 @@ public class Modio : ModuleRules
             {
                 string PlatformName = PlatformDirectory.Split(Path.DirectorySeparatorChar).Last();
                 string PlatformGeneratedSourcePath = Path.Combine(GeneratedSourcePath, PlatformName);
-                //Clean the generated source directory so that we dont have any stale files in it
+
+                // Clean the generated source directory so that we dont have any stale files in it
                 if (Directory.Exists(PlatformGeneratedSourcePath))
                 {
                     Directory.Delete(PlatformGeneratedSourcePath, true);
                 }
                 Directory.CreateDirectory(PlatformGeneratedSourcePath);
 
-
-                //copy all the ipp files to the right cpp directories
-                List<string> IPPFiles = new List<string>(Directory.GetFiles(PlatformDirectory, "*.ipp", SearchOption.AllDirectories));
-
-                foreach (string IPPFile in IPPFiles)
+                // generate the ueplatform config path for this platform
+                string ConfigPath = Path.Combine(PlatformDirectory, "ueplatform.json");
+                if(!File.Exists(ConfigPath))
                 {
-                    //Add the original file in our upstream repository as a dependency, so if a user edits it we will copy it over
-                    ExternalDependencies.Add(IPPFile);
-                    string DestinationPath = Path.Combine(PlatformGeneratedSourcePath, Path.ChangeExtension(Path.GetFileName(IPPFile), ".cpp"));
-                    File.Copy(IPPFile, DestinationPath, true);
+                    // ignore any platform directories that do not specify a ueplatform json.
+                    continue;
                 }
 
-                //copy all the mm files to the generated source directory too
-                List<string> MMFiles = new List<string>(Directory.GetFiles(PlatformDirectory, "*.mm", SearchOption.AllDirectories));
-
-                foreach (string MMFile in MMFiles)
+                // read the current config
+                ModioPlatformConfigFile CurrentConfig = TryLoadPlatformConfig(ConfigPath);
+                if (CurrentConfig != null)
                 {
-                    //Add the original file in our upstream repository as a dependency, so if a user edits it we will copy it over
-                    ExternalDependencies.Add(MMFile);
-                    string DestinationPath = Path.Combine(PlatformGeneratedSourcePath, Path.GetFileName(MMFile));
-                    File.Copy(MMFile, DestinationPath, true);
+                    foreach (string IncludeDirectory in CurrentConfig.IncludeDirectories)
+                    {
+                        string IncludePath = Path.Combine([ModuleDirectory, "..", "ThirdParty", "NativeSDK", "platform"]);
+                        string PlatformIncludeDirectory = Path.Combine(IncludePath, IncludeDirectory);
+                        string OutputSourcePath = Path.Combine(PlatformGeneratedSourcePath, IncludeDirectory);
+
+                        // copy all the ipp files to the right cpp directories
+                        List<string> IPPFiles = new List<string>(Directory.GetFiles(PlatformIncludeDirectory, "*.ipp", SearchOption.AllDirectories));
+
+                        foreach (string IPPFile in IPPFiles)
+                        {
+                            // Add the original file in our upstream repository as a dependency, so if a user edits it we will copy it over
+                            ExternalDependencies.Add(IPPFile);
+                            string DestinationPath = Path.Combine(PlatformGeneratedSourcePath, Path.ChangeExtension(Path.GetFileName(IPPFile), ".cpp"));
+                            File.Copy(IPPFile, DestinationPath, true);
+                        }
+
+                        //copy all the mm files to the generated source directory too
+                        List<string> MMFiles = new List<string>(Directory.GetFiles(PlatformIncludeDirectory, "*.mm", SearchOption.AllDirectories));
+
+                        foreach (string MMFile in MMFiles)
+                        {
+                            // Add the original file in our upstream repository as a dependency, so if a user edits it we will copy it over
+                            ExternalDependencies.Add(MMFile);
+                            string DestinationPath = Path.Combine(PlatformGeneratedSourcePath, Path.GetFileName(MMFile));
+                            File.Copy(MMFile, DestinationPath, true);
+                        }   
+                    }
                 }
             }
         }

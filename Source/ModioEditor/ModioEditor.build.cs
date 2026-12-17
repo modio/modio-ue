@@ -8,20 +8,20 @@
  *   
  */
 
-using UnrealBuildTool;
 using System.IO;
+using UnrealBuildTool;
 
 public class ModioEditor : ModuleRules
 {
-	public ModioEditor(ReadOnlyTargetRules Target) : base(Target)
-	{
+    public ModioEditor(ReadOnlyTargetRules Target) : base(Target)
+    {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "UnrealEd", "Blutility", "LevelEditor", "UMGEditor", "UMG", "MainFrame", "Settings"});
- 
+        PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "UnrealEd", "Blutility", "LevelEditor", "UMGEditor", "UMG", "MainFrame", "Settings" });
+
         PublicIncludePaths.AddRange(new string[] { Path.Combine(ModuleDirectory, "Public") });
         PrivateIncludePaths.AddRange(new string[] { Path.Combine(ModuleDirectory, "Private") });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Projects", "InputCore", "ToolMenus", "Slate", "SlateCore", "Modio", "HTTP", "SharedSettingsWidgets", "DesktopWidgets" });
-	}
+        PrivateDependencyModuleNames.AddRange(new string[] { "Projects", "InputCore", "ToolMenus", "Slate", "SlateCore", "Modio", "HTTP", "SharedSettingsWidgets", "DesktopWidgets", "DesktopPlatform", "PropertyEditor", "ContentBrowser", "ImageCore" });
+    }
 }

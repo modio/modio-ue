@@ -21,8 +21,10 @@
 #include "Types/ModioEntitlementConsumptionStatusList.h"
 #include "Types/ModioEntitlementList.h"
 #include "Types/ModioGameInfoList.h"
+#include "Types/ModioGuideInfoList.h"
 #include "Types/ModioModCollection.h"
 #include "Types/ModioModCollectionEntry.h"
+#include "Types/ModioModFileCookInfoList.h"
 #include "Types/ModioModInfoList.h"
 #include "Types/ModioModMonetizationSKU.h"
 #include "Types/ModioModProgressInfo.h"
@@ -48,11 +50,12 @@ FText ToUnrealText(const std::string& String);
 FString ToUnrealString(EModioLanguage Language);
 
 struct FModioModID ToUnreal(Modio::ModID Value);
+struct FModioGuideID ToUnreal(Modio::GuideID Value);
 struct FModioModCollectionID ToUnreal(Modio::ModCollectionID Value);
 struct FModioModCollectionStats ToUnreal(const Modio::ModCollectionStats& Value);
 struct FModioModCollectionInfo ToUnreal(const Modio::ModCollectionInfo& Value);
 struct FModioFileMetadataID ToUnreal(Modio::FileMetadataID Value);
-struct FModioModTagInfo ToUnreal(const Modio::ModTagInfo& In);
+struct FModioTagInfo ToUnreal(const Modio::TagInfo& In);
 struct FModioMetadata ToUnreal(const Modio::Metadata& In);
 struct FModioModTag ToUnreal(const Modio::ModTag& In);
 struct FModioModTagLocalizationData ToUnreal(const Modio::ModTagLocalizationData& In);
@@ -62,6 +65,7 @@ struct FModioModDependency ToUnreal(const Modio::ModDependency& In);
 struct FModioUnsigned64 ToUnreal(const Modio::FileSize& In);
 struct FModioOtherUrl ToUnreal(const Modio::OtherUrl& In);
 struct FModioGameInfo ToUnreal(const Modio::GameInfo& In);
+struct FModioGuideInfo ToUnreal(const Modio::GuideInfo& In);
 struct FModioGameID ToUnreal(Modio::GameID Value);
 struct FModioTheme ToUnreal(const Modio::Theme& In);
 struct FModioLogo ToUnreal(const Modio::Logo& In);
@@ -79,6 +83,7 @@ FModioEntitlementWalletBalance ToUnreal(const Modio::EntitlementWalletBalance& I
 EModioEntitlementConsumptionState ToUnreal(const Modio::EntitlementConsumptionState& In);
 EModioEntitlementType ToUnreal(const Modio::EntitlementType& In);
 FModioGameInfoList ToUnreal(const Modio::GameInfoList& In);
+FModioGuideInfoList ToUnreal(const Modio::GuideInfoList& In);
 FModioUser ToUnreal(const Modio::User& In);
 FModioModInfoList ToUnreal(const Modio::ModInfoList& In);
 FModioModCollectionInfoList ToUnreal(const Modio::ModCollectionInfoList& In);
@@ -99,21 +104,27 @@ FModioUserList ToUnreal(const Modio::UserList& In);
 FModioPlacement ToUnreal(const Modio::Placement& In);
 EModioPlacementType ToUnreal(const Modio::Placement::PlacementType& In);
 EModioPlacementSize ToUnreal(const Modio::Placement::PlacementSize& In);
-
+FModioModFileCookInfoList ToUnreal(const Modio::ModFileCookInfoList& In);
+EModioModFileCookStatus ToUnreal(const Modio::ModFileCookStatus& In);
+FModioModFileCookLog ToUnreal(const Modio::ModFileCookLog& In);
+FModioModFileCookMetadata ToUnreal(const Modio::ModFileCookMetadata& In);
+struct FModioCookUuid ToUnreal(const Modio::CookUuid& In);
 
 std::string ToModio(const FString& String);
 std::vector<std::string> ToModio(const TArray<FString>& StringArray);
 std::vector<Modio::ModID> ToModio(const TArray<FModioModID>& ModIDArray);
 std::map<std::string, std::string> ToModio(const TMap<FString, FString>& StringMap);
 std::chrono::system_clock::time_point ToModioDateTime(FDateTime Time);
-FDateTime ToUnrealDateTime(std::chrono::system_clock::time_point Time);
 Modio::ApiKey ToModio(const FModioApiKey& In);
+FDateTime ToUnrealDateTime(std::chrono::system_clock::time_point Time);
 Modio::EmailAddress ToModio(const FModioEmailAddress& In);
 Modio::EmailAuthCode ToModio(const FModioEmailAuthCode& In);
 Modio::ModID ToModio(const FModioModID& In);
 Modio::ModCollectionID ToModio(const FModioModCollectionID& In);
 Modio::GameID ToModio(const FModioGameID& In);
+Modio::GuideID ToModio(const FModioGuideID& In);
 Modio::FileMetadataID ToModio(const FModioFileMetadataID& In);
+Modio::CookUuid ToModio(const FModioCookUuid& In);
 Modio::UserID ToModio(const FModioUserID& In);
 Modio::LogLevel ToModio(EModioLogLevel UnrealLogLevel);
 Modio::AvatarSize ToModio(EModioAvatarSize AvatarSize);
@@ -130,10 +141,11 @@ Modio::ModCommunityOptionsFlags ToModio(EModioModCommunityOptionsFlags In);
 Modio::GameCloudCookingStatus ToModio(EModioGameCloudCookingStatus In);
 Modio::Metadata ToModio(const FModioMetadata& In);
 std::vector<Modio::Metadata> ToModio(const TArray<FModioMetadata>& In);
+Modio::ModFileCookStatus ToModio(EModioModFileCookStatus& In);
+Modio::ModFileCookLog ToModio(const FModioModFileCookLog& In);
+Modio::ModFileCookMetadata ToModio(const FModioModFileCookMetadata& In);
 Modio::Placement::PlacementType ToModio(const EModioPlacementType& In);
 Modio::Placement::PlacementSize ToModio(const EModioPlacementSize& In);
-
-
 
 #pragma region ToModio implementation
 

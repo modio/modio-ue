@@ -62,7 +62,8 @@ FModioApiKey FModioApiKey::InvalidAPIKey()
 	return FModioApiKey(ToUnreal(*Modio::ApiKey::InvalidAPIKey()));
 }
 
-FModioEmailAddress::FModioEmailAddress(const FString& InEmailAddress) : EmailAddress(InEmailAddress.TrimStartAndEnd())
+FModioEmailAddress::FModioEmailAddress(const FString& InEmailAddress, bool bInURLEncode)
+	: EmailAddress(InEmailAddress.TrimStartAndEnd()), bURLEncode(bInURLEncode)
 {}
 
 FModioEmailAuthCode::FModioEmailAuthCode(const FString& InEmailAuthCode)
@@ -86,4 +87,21 @@ FModioTokenPackID::FModioTokenPackID() {}
 uint32 GetTypeHash(FModioTokenPackID ModioTokenPackId)
 {
 	return FCrc::MemCrc32(&ModioTokenPackId, sizeof(FModioTokenPackID));
+}
+
+uint32 GetTypeHash(FModioResourceID ModioResourceId)
+{
+	return FCrc::MemCrc32(&ModioResourceId.ResourceID, sizeof(int64));
+}
+
+FModioGuideID::FModioGuideID() : GuideId(INDEX_NONE) {}
+
+FModioGuideID FModioGuideID::InvalidGuideID()
+{
+	return FModioGuideID(Modio::GuideID::InvalidGuideID());
+}
+
+uint32 GetTypeHash(FModioGuideID ModioGuideId)
+{
+	return FCrc::MemCrc32(&ModioGuideId.GuideId, sizeof(Modio::GuideID));
 }

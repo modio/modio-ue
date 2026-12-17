@@ -158,7 +158,7 @@ Modio::ApiKey ToModio(const FModioApiKey& In)
 
 Modio::EmailAddress ToModio(const FModioEmailAddress& In)
 {
-	return Modio::EmailAddress(TCHAR_TO_UTF8(*In.ToString()));
+	return Modio::EmailAddress(TCHAR_TO_UTF8(*In.ToString()), In.ShouldURLEncode());
 }
 
 Modio::EmailAuthCode ToModio(const FModioEmailAuthCode& In)
@@ -179,6 +179,10 @@ Modio::ModCollectionID ToModio(const FModioModCollectionID& In)
 Modio::GameID ToModio(const FModioGameID& In)
 {
 	return Modio::GameID(In.GameId);
+}
+Modio::GuideID ToModio(const FModioGuideID& In)
+{
+	return Modio::GuideID(In.GuideId);
 }
 Modio::FileMetadataID ToModio(const FModioFileMetadataID& In)
 {
@@ -420,9 +424,23 @@ Modio::Guid ToModio(const FModioGuid& In)
 	return Modio::Guid::InvalidGuid();
 }
 
+Modio::CookUuid ToModio(const FModioCookUuid& In)
+{
+	return Modio::CookUuid(ToModio(In.InternalUuid));
+}
+
+FModioCookUuid ToUnreal(const Modio::CookUuid& In)
+{
+	return FModioCookUuid(ToUnreal(*In));
+}
+
 FModioModID ToUnreal(Modio::ModID Value)
 {
 	return FModioModID(Value);
+}
+FModioGuideID ToUnreal(Modio::GuideID Value)
+{
+	return FModioGuideID(Value);
 }
 
 FModioModCollectionID ToUnreal(Modio::ModCollectionID Value)

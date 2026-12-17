@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Internationalization/StringTable.h"
-#include "Runtime/Launch/Resources/Version.h"
+#include "Misc/EngineVersionComparison.h"
 #include "Internationalization/StringTableCore.h"
 #include "Internationalization/StringTableRegistry.h"
 #include "Internationalization/Text.h"
@@ -11,7 +11,7 @@
 #include "UObject/Class.h"
 #include "UObject/NameTypes.h"
 
-#if ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION >= 8
+#if !UE_VERSION_OLDER_THAN(5, 8, 0)
 #include "Concepts/UEnum.h"
 #endif
 
@@ -31,7 +31,7 @@ namespace ModioUI
 			FName NameStr = EnumReflectionData->GetNameByIndex(CurrentEntryIndex);
 
 			FText DisplayString = EnumReflectionData->GetDisplayNameTextByIndex(CurrentEntryIndex);
-#if WITH_EDITORONLY_DATA && ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION >= 8
+#if WITH_EDITORONLY_DATA && !UE_VERSION_OLDER_THAN(5, 8, 0)
 			TargetTable->SetSourceString(NameStr.ToString(), DisplayString.ToString(), {});
 #else
 			TargetTable->SetSourceString(NameStr.ToString(), DisplayString.ToString());
@@ -45,7 +45,7 @@ namespace ModioUI
 
 		FName EnumEntryNameStr = EnumReflectionData->GetNameByValue(static_cast<int64>(EnumValue));
 
-#if WITH_EDITORONLY_DATA && ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION >= 8
+#if WITH_EDITORONLY_DATA && !UE_VERSION_OLDER_THAN(5, 8, 0)
 		TargetTable->SetSourceString(EnumEntryNameStr.ToString(), SourceString, {});
 #else
 		TargetTable->SetSourceString(EnumEntryNameStr.ToString(), SourceString);
@@ -128,7 +128,23 @@ public:
 			}
 		}
 
-		double InNewUnit = (double) FileSize / static_cast<double>(Unit);
+		double UnitBytes = 1.0;
+		switch (Unit)
+		{
+			case EFileSizeUnit::KB:
+				UnitBytes = KB;
+				break;
+			case EFileSizeUnit::MB:
+				UnitBytes = MB;
+				break;
+			case EFileSizeUnit::GB:
+				UnitBytes = GB;
+				break;
+			default:
+				break;
+		}
+
+		double InNewUnit = (double) FileSize / UnitBytes;
 
 		FFormatNamedArguments Args;
 

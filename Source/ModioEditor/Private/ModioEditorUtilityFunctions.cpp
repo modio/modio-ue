@@ -1,5 +1,5 @@
 /*
- *  Copyright (C) 2024 mod.io Pty Ltd. <https://mod.io>
+ *  Copyright (C) 2024-2026 mod.io Pty Ltd. <https://mod.io>
  *
  *  This file is part of the mod.io UE Plugin.
  *
@@ -20,6 +20,7 @@
 #include "Modules/ModuleManager.h"
 #include "Objects/ModioStaticExecutionBase.h"
 #include "Templates/UnrealTemplate.h"
+#include "Types/ModioToolMenuEntry.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModioEditorUtilityFunctions)
 
@@ -95,6 +96,14 @@ void UModioEditorUtilityFunctions::AddGettingStartedWidgetEntries(TSet<FModioGet
 	}
 }
 
+void UModioEditorUtilityFunctions::AddToolWindowEntries(const TArray<FModioToolMenuSection>& NewEntries)
+{
+	if (UModioEditorSettings* EditorSettings = GetMutableDefault<UModioEditorSettings>())
+	{
+		EditorSettings->SubmoduleToolEntries.Append(NewEntries);
+	}
+}
+
 bool UModioEditorUtilityFunctions::ExecuteStaticExecutor(UObject* Context,
 														 TSubclassOf<UModioStaticExecutionBase> Executor, FString Args)
 {
@@ -118,17 +127,23 @@ bool UModioEditorUtilityFunctions::ExecuteStaticExecutor(UObject* Context,
 
 TArray<TPair<FText, EModioModfilePlatform>> UModioEditorUtilityFunctions::GetModfilePlatformOptions()
 {
-	TArray<TTuple<FText, EModioModfilePlatform>> PlatformOptions;
+	TArray<EModioModfilePlatform> SupportedPlatforms =
+	{
+		EModioModfilePlatform::Windows, 
+		EModioModfilePlatform::Linux, 
+		EModioModfilePlatform::XboxOne,
+		EModioModfilePlatform::XboxSeriesX, 
+		EModioModfilePlatform::PS4,
+		EModioModfilePlatform::PS5,
+		EModioModfilePlatform::Switch,      
+		EModioModfilePlatform::Switch2,
+	};
 
 	UEnum* ModfilePlatformEnum = StaticEnum<EModioModfilePlatform>();
-	for (int32 i = 0; i < static_cast<int32>(EModioModfilePlatform::Count); ++i)
+	TArray<TTuple<FText, EModioModfilePlatform>> PlatformOptions;
+	for (auto& Platform : SupportedPlatforms)
 	{
-		EModioModfilePlatform Platform = static_cast<EModioModfilePlatform>(i);
-		FText DisplayName = ModfilePlatformEnum->GetDisplayNameTextByValue(i);
-		if (!DisplayName.IsEmpty())
-		{
-			PlatformOptions.Emplace(DisplayName, Platform);
-		}
+		PlatformOptions.Emplace(ModfilePlatformEnum->GetDisplayNameTextByValue(static_cast<int64>(Platform)), Platform);
 	}
 
 	return PlatformOptions;

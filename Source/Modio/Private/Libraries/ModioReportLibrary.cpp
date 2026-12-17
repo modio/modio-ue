@@ -33,3 +33,10 @@ FModioReportParams UModioReportLibrary::MakeReportForMod(FModioModID Mod, EModio
 {
 	return FModioReportParams(Mod, Type, ReportDescription, ReporterName, ReporterContact);
 }
+
+FModioReportParams UModioReportLibrary::MakeReportForResource(FModioResourceID Resource, EModioReportType Type,
+															  FString ReportDescription, FString ReporterName,
+															  FString ReporterContact)
+{
+	return FModioReportParams(Resource, Type, ReportDescription, ReporterName, ReporterContact);
+}

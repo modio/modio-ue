@@ -21,6 +21,8 @@
 #include "Internal/Convert/FilterParams.h"
 #include "Internal/Convert/GameInfo.h"
 #include "Internal/Convert/GameInfoList.h"
+#include "Internal/Convert/GuideInfo.h"
+#include "Internal/Convert/GuideInfoList.h"
 #include "Internal/Convert/GamePlatform.h"
 #include "Internal/Convert/InitializeOptions.h"
 #include "Internal/Convert/List.h"
@@ -29,6 +31,7 @@
 #include "Internal/Convert/ModCollectionStats.h"
 #include "Internal/Convert/ModCreationHandle.h"
 #include "Internal/Convert/ModDependency.h"
+#include "Internal/Convert/ModFileCookInfoList.h"
 #include "Internal/Convert/ModInfo.h"
 #include "Internal/Convert/ModInfoList.h"
 #include "Internal/Convert/ModManagementEvent.h"
@@ -479,6 +482,11 @@ bool UModioSubsystem::IsModManagementBusy()
 	return Modio::IsModManagementBusy();
 }
 
+bool UModioSubsystem::IsModManagementEnabled()
+{
+	return Modio::IsModManagementEnabled();
+}
+
 TOptional<FModioModProgressInfo> UModioSubsystem::QueryCurrentModUpdate()
 {
 	return ToUnrealOptional<FModioModProgressInfo>(Modio::QueryCurrentModUpdate());
@@ -529,6 +537,37 @@ void UModioSubsystem::K2_GetModInfoAsync(FModioModID ModId, FOnGetModInfoDelegat
 							   [Callback](FModioErrorCode ec, TOptional<FModioModInfo> ModInfo) {
 								   Callback.ExecuteIfBound(ec, ToBP<FModioOptionalModInfo>(ModInfo));
 							   }));
+}
+
+MODIO_API void UModioSubsystem::ListModFileCookInfoAsync(FModioModID ModId, const FModioFilterParams& Filter,
+														 FOnListModFileCookListDelegateFast Callback)
+{
+	Modio::ListModFileCookInfoAsync(
+		ToModio(ModId), ToModio(Filter),
+		[Callback](Modio::ErrorCode ec, Modio::Optional<Modio::ModFileCookInfoList> Result) {
+			AsyncTask(ENamedThreads::GameThread, ([Callback, ec, Result]() {
+						  TRACE_CPUPROFILER_EVENT_SCOPE(TEXT("Callback"));
+						  Callback.ExecuteIfBound(ec, ToUnrealOptional<FModioModFileCookInfoList>(Result));
+					  }));
+		});
+}
+
+MODIO_API void UModioSubsystem::GetCookLogAsync(const FModioCookUuid& CookUuid, EModioModfilePlatform Platform,
+												FOnGetCookLogDelegateFast Callback)
+{
+	Modio::GetCookLogAsync(
+		ToModio(CookUuid), ToModio(Platform),
+		[Callback](Modio::ErrorCode ec, Modio::Optional<Modio::CookLog> Result) {
+			TOptional<FString> Log;
+			if (Result.has_value())
+			{
+				Log = ToUnreal(**Result);
+			}
+			AsyncTask(ENamedThreads::GameThread, ([Callback, ec, Log]() {
+						  TRACE_CPUPROFILER_EVENT_SCOPE(TEXT("Callback"));
+						  Callback.ExecuteIfBound(ec, Log);
+					  }));
+		});
 }
 
 void UModioSubsystem::GetGameInfoAsync(FModioGameID GameID, FOnGetGameInfoDelegateFast Callback)
@@ -759,6 +798,43 @@ void UModioSubsystem::K2_GetModTagOptionsAsync(FOnGetModTagOptionsDelegate Callb
 		}));
 }
 
+void UModioSubsystem::GetCollectionTagOptionsAsync(FOnGetCollectionTagOptionsDelegateFast Callback)
+{
+	if (CachedCollectionTags)
+	{
+		TOptional<FModioModTagOptions> CachedTags = CachedCollectionTags;
+		AsyncTask(ENamedThreads::GameThread, ([Callback, CachedTags]() { Callback.ExecuteIfBound({}, CachedTags); }));
+		return;
+	}
+	// TODO: @modio-UE4 capturing `this` is bad and we shouldn't do it. Better to store the cached tags as a TSharedPtr
+	// and capture that by value, so we are guaranteed lifetime
+	Modio::GetCollectionTagOptionsAsync(
+		[WeakThis = MakeWeakObjectPtr(this), Callback](Modio::ErrorCode ec,
+													   Modio::Optional<Modio::ModTagOptions> CollectionTagOptions) {
+			if (!WeakThis.IsValid())
+			{
+				return;
+			}
+			if (!ec)
+			{
+				WeakThis->CachedCollectionTags = ToUnrealOptional<FModioModTagOptions>(CollectionTagOptions);
+			}
+
+			AsyncTask(ENamedThreads::GameThread, ([Callback, ec, CollectionTagOptions]() {
+						  TRACE_CPUPROFILER_EVENT_SCOPE(TEXT("Callback"));
+						  Callback.ExecuteIfBound(ec, ToUnrealOptional<FModioModTagOptions>(CollectionTagOptions));
+					  }));
+		});
+}
+
+void UModioSubsystem::K2_GetCollectionTagOptionsAsync(FOnGetCollectionTagOptionsDelegate Callback)
+{
+	GetCollectionTagOptionsAsync(FOnGetCollectionTagOptionsDelegateFast::CreateLambda(
+		[Callback](FModioErrorCode ec, TOptional<FModioModTagOptions> CollectionTagOptions) {
+			Callback.ExecuteIfBound(ec, ToBP<FModioOptionalModTagOptions>(CollectionTagOptions));
+		}));
+}
+
 void UModioSubsystem::SubmitNewModAsync(FModioModCreationHandle Handle, FModioCreateModParams Params,
 										FOnSubmitNewModDelegateFast Callback)
 {
@@ -789,9 +865,7 @@ void UModioSubsystem::AuthenticateUserEmailAsync(const FModioEmailAuthCode& Auth
 												 FOnErrorOnlyDelegateFast Callback)
 {
 	Modio::AuthenticateUserEmailAsync(ToModio(AuthenticationCode), [Callback](FModioErrorCode ec) {
-		AsyncTask(ENamedThreads::GameThread, ([Callback, ec]() { 
-		Callback.ExecuteIfBound(ec); 
-		}));
+		AsyncTask(ENamedThreads::GameThread, ([Callback, ec]() { Callback.ExecuteIfBound(ec); }));
 	});
 }
 
@@ -922,6 +996,15 @@ void UModioSubsystem::InvalidateUserSubscriptionCache()
 	CachedUserSubscriptions.Reset();
 }
 
+MODIO_API void UModioSubsystem::ListAllGuidesAsync(const FModioFilterParams& Filter, FOnListGuidesDelegateFast Callback)
+{
+	Modio::ListAllGuidesAsync(ToModio(Filter), [Callback](Modio::ErrorCode ec, Modio::Optional<Modio::GuideInfoList> Guides) {
+		AsyncTask(ENamedThreads::GameThread, [Callback, ec, Guides]() {
+			Callback.ExecuteIfBound(ToUnreal(ec), ToUnrealOptional<FModioGuideInfoList>(Guides));
+		});
+	});
+}
+
 void UModioSubsystem::GetUserRatingsAsync(FOnGetUserModRatingsDelegateFast Callback)
 {
 	Modio::GetUserRatingsAsync([Callback](Modio::ErrorCode ec, Modio::Optional<Modio::UserRatingList> Ratings) {
@@ -933,43 +1016,34 @@ void UModioSubsystem::GetUserRatingsAsync(FOnGetUserModRatingsDelegateFast Callb
 
 MODIO_API void UModioSubsystem::GetUserFollowersAsync(FModioUserID UserId, FOnGetFollowsDelegateFast Callback)
 {
-	Modio::GetUserFollowersAsync(ToModio(UserId), [Callback](Modio::ErrorCode ec, Modio::Optional<Modio::UserList> Followers) {
-		Callback.ExecuteIfBound(ToUnreal(ec), ToUnrealOptional<FModioUserList>(Followers));
-	});
+	Modio::GetUserFollowersAsync(ToModio(UserId),
+								 [Callback](Modio::ErrorCode ec, Modio::Optional<Modio::UserList> Followers) {
+									 Callback.ExecuteIfBound(ToUnreal(ec), ToUnrealOptional<FModioUserList>(Followers));
+								 });
 }
 
 MODIO_API void UModioSubsystem::GetUserFollowingAsync(FModioUserID UserId, FOnGetFollowsDelegateFast Callback)
 {
-	Modio::GetUserFollowingAsync(ToModio(UserId),
-								 [Callback](Modio::ErrorCode ec, Modio::Optional<Modio::UserList> Followers)
-		{
-			AsyncTask(ENamedThreads::GameThread, [Callback, ec, Followers]()
-				{
-					Callback.ExecuteIfBound(ToUnreal(ec), ToUnrealOptional<FModioUserList>(Followers));
-				});
+	Modio::GetUserFollowingAsync(
+		ToModio(UserId), [Callback](Modio::ErrorCode ec, Modio::Optional<Modio::UserList> Followers) {
+			AsyncTask(ENamedThreads::GameThread, [Callback, ec, Followers]() {
+				Callback.ExecuteIfBound(ToUnreal(ec), ToUnrealOptional<FModioUserList>(Followers));
+			});
 		});
 }
 
 MODIO_API void UModioSubsystem::FollowUserAsync(FModioUserID UserId, FOnErrorOnlyDelegateFast Callback)
 {
-	Modio::FollowUserAsync(ToModio(UserId), [Callback](Modio::ErrorCode ec)
-		{
-			AsyncTask(ENamedThreads::GameThread, [Callback, ec]()
-				{
-					Callback.ExecuteIfBound(ToUnreal(ec));
-				});
-		});
+	Modio::FollowUserAsync(ToModio(UserId), [Callback](Modio::ErrorCode ec) {
+		AsyncTask(ENamedThreads::GameThread, [Callback, ec]() { Callback.ExecuteIfBound(ToUnreal(ec)); });
+	});
 }
 
 MODIO_API void UModioSubsystem::UnfollowUserAsync(FModioUserID UserId, FOnErrorOnlyDelegateFast Callback)
 {
-	Modio::UnfollowUserAsync(ToModio(UserId), [Callback](Modio::ErrorCode ec)
-		{
-			AsyncTask(ENamedThreads::GameThread, [Callback, ec]()
-				{
-					Callback.ExecuteIfBound(ToUnreal(ec));
-				});
-		});
+	Modio::UnfollowUserAsync(ToModio(UserId), [Callback](Modio::ErrorCode ec) {
+		AsyncTask(ENamedThreads::GameThread, [Callback, ec]() { Callback.ExecuteIfBound(ToUnreal(ec)); });
+	});
 }
 
 FModioImageCache& UModioSubsystem::GetImageCache() const
@@ -1849,8 +1923,8 @@ void UModioSubsystem::PurchaseModWithEntitlementAsync(FModioModID ModID,
 }
 
 void UModioSubsystem::K2_PurchaseModWithEntitlementAsync(FModioModID ModID,
-	const FModioEntitlementParams& EntitlementParams,
-	FOnPurchaseModDelegate Callback)
+														 const FModioEntitlementParams& EntitlementParams,
+														 FOnPurchaseModDelegate Callback)
 {
 	PurchaseModWithEntitlementAsync(
 		ModID, EntitlementParams,
@@ -1911,10 +1985,10 @@ MODIO_API void UModioSubsystem::K2_GetUserRatingsAsync(FOnGetUserModRatingsDeleg
 
 MODIO_API void UModioSubsystem::K2_GetUserFollowersAsync(FModioUserID UserId, FOnGetFollowsDelegate Callback)
 {
-	GetUserFollowersAsync(UserId,
-		FOnGetFollowsDelegateFast::CreateLambda([Callback](FModioErrorCode ec, TOptional<FModioUserList> Followers) {
-			Callback.ExecuteIfBound(ec, ToBP<FModioOptionalUserList>(Followers));
-		}));
+	GetUserFollowersAsync(UserId, FOnGetFollowsDelegateFast::CreateLambda(
+									  [Callback](FModioErrorCode ec, TOptional<FModioUserList> Followers) {
+										  Callback.ExecuteIfBound(ec, ToBP<FModioOptionalUserList>(Followers));
+									  }));
 }
 
 MODIO_API void UModioSubsystem::K2_GetUserFollowingAsync(FModioUserID UserId, FOnGetFollowsDelegate Callback)
@@ -1928,15 +2002,20 @@ MODIO_API void UModioSubsystem::K2_GetUserFollowingAsync(FModioUserID UserId, FO
 MODIO_API void UModioSubsystem::K2_FollowUserAsync(FModioUserID UserId, FOnErrorOnlyDelegate Callback)
 {
 	FollowUserAsync(UserId, FOnErrorOnlyDelegateFast::CreateLambda(
-									  [Callback](FModioErrorCode ec) {
-										  Callback.ExecuteIfBound(ec);
-									  }));
+								[Callback](FModioErrorCode ec) { Callback.ExecuteIfBound(ec); }));
 }
 
 MODIO_API void UModioSubsystem::K2_UnfollowUserAsync(FModioUserID UserId, FOnErrorOnlyDelegate Callback)
 {
 	UnfollowUserAsync(UserId, FOnErrorOnlyDelegateFast::CreateLambda(
-								[Callback](FModioErrorCode ec) { Callback.ExecuteIfBound(ec); }));
+								  [Callback](FModioErrorCode ec) { Callback.ExecuteIfBound(ec); }));
+}
+
+MODIO_API void UModioSubsystem::K2_ListAllGuidesAsync(const FModioFilterParams& Filter, FOnListGuidesDelegate Callback)
+{
+	ListAllGuidesAsync(Filter, FOnListGuidesDelegateFast::CreateLambda([Callback](FModioErrorCode ec, TOptional<FModioGuideInfoList> Guides) {
+									   Callback.ExecuteIfBound(ec, ToBP<FModioOptionalGuideInfoList>(Guides));
+		}));
 }
 
 /// File scope implementations

@@ -142,6 +142,13 @@ struct MODIO_API FModioModInfo
 	UPROPERTY(BlueprintReadOnly, EditInstanceOnly, Category = "Profile")
 	FString ProfileURL;
 
+	/**
+	 * @docpublic
+	 * @brief URL to the mod's official homepage, or empty if it has none
+	 */
+	UPROPERTY(BlueprintReadOnly, EditInstanceOnly, Category = "Profile")
+	FString HomepageURL;
+
 	/** 
 	 * @docpublic
 	 * @brief Information on the user who submitted the mod

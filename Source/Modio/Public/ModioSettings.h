@@ -147,6 +147,33 @@ public:
 	/** Override for cache storage quota in megabytes (minimum 25 MB). */
 	TOptional<int32> OverrideCacheStorageQuotaMB;
 
+	/** Override the minimum cache storage index to use.  */
+	TOptional<int32> OverrideMinCacheIndex;
+
+	/** Override the maximum cache storage index to use.  */
+	TOptional<int32> OverrideMaxCacheIndex;
+
+	/** Override the size of the maximum size of a cache storage index area */
+	TOptional<int32> OverrideMaxCacheStorageIndexSizeBytes;
+
+	/** Override override the size of the maximum size of a cache storage index area. */
+	TOptional<int32> OverrideMaxJournalAllocationSizeBytes;
+
+	/** Override to enable or disable throttling of writes */
+	TOptional<int32> OverrideThrottleWrites;
+
+	/** Override the number of bytes allowed to be written within a one minute period, averaged over OverrideWriteLimitDurationMinutes */
+	TOptional<int32> OverrideWriteSizeLimitPerMinute;
+
+	/** Override the number of writes allowed within a one minute period, averaged over OverrideWriteLimitDurationMinutes */
+	TOptional<int32> OverrideWriteCountLimitPerMinute;
+
+	/** Override how many minutes over which the write limit allowance is calculated. */
+	TOptional<int32> OverrideWriteLimitDurationMinutes;
+
+	/** Override override the write limit allowance percentage allowance */
+	TOptional<double> OverrideWriteAllowanceThreshold;
+
 private:
 	#if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;

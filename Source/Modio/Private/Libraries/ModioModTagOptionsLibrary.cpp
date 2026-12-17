@@ -12,7 +12,7 @@
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModioModTagOptionsLibrary)
 
-const TArray<FModioModTagInfo>& UModioModTagOptionsLibrary::GetTags(const FModioModTagOptions& ModTags)
+const TArray<FModioTagInfo>& UModioModTagOptionsLibrary::GetTags(const FModioModTagOptions& ModTags)
 {
 	return ModTags.GetRawList();
 }
@@ -20,4 +20,14 @@ const TArray<FModioModTagInfo>& UModioModTagOptionsLibrary::GetTags(const FModio
 const FModioPagedResult& UModioModTagOptionsLibrary::GetPagedResult(const FModioModTagOptions& ModTags)
 {
 	return ModTags;
+}
+
+FModioModTagInfo UModioModTagOptionsLibrary::Conv_TagInfoToModTagInfo(const FModioTagInfo& TagInfo)
+{
+	return FModioModTagInfo(TagInfo);
+}
+
+FModioTagInfo UModioModTagOptionsLibrary::Conv_ModTagInfoToTagInfo(const FModioModTagInfo& ModTagInfo)
+{
+	return ModTagInfo;
 }

@@ -105,6 +105,18 @@ struct MODIO_API FModioReportParams
 	FModioReportParams(struct FModioModID Mod, EModioReportType Type, FString ReportDescription,
 	                   TOptional<FString> ReporterName, TOptional<FString> ReporterContact);
 
+	/**
+	 * @docpublic
+	 * @brief Creates a content report for a resource.
+	 * @param Resource The ID of the content being reported
+	 * @param Type The nature of the content report
+	 * @param ReportDescription A description of why the content is being reported
+	 * @param ReporterName Name of the submitting user. Recommended for DMCA reports, but may be empty
+	 * @param ReporterContact Contact details of the submitting user. Recommended for DMCA reports, but may be empty
+	 */
+	FModioReportParams(struct FModioResourceID Resource, EModioReportType Type, FString ReportDescription,
+					   TOptional<FString> ReporterName, TOptional<FString> ReporterContact);
+
 	/** 
 	 * @docpublic
 	 * @brief Enumeration for a type of resource
@@ -118,7 +130,10 @@ struct MODIO_API FModioReportParams
 		Mod,
 
 		/** Resource is a user */
-		User
+		User,
+
+		/** Resource is a collection */
+		Collection
 	};
 
 	/** 

@@ -1,5 +1,5 @@
 /*
- *  Copyright (C) 2024 mod.io Pty Ltd. <https://mod.io>
+ *  Copyright (C) 2024-2026 mod.io Pty Ltd. <https://mod.io>
  *
  *  This file is part of the mod.io UE Plugin.
  *
@@ -13,6 +13,7 @@
 #include "CoreMinimal.h"
 #include "EditorUtilityLibrary.h"
 #include "Types/ModioCommonTypes.h"
+#include "Types/ModioToolMenuEntry.h"
 
 #include "ModioEditorUtilityFunctions.generated.h"
 
@@ -42,6 +43,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Modio|EditorUtilities")
 	static void AddGettingStartedWidgetEntries(TSet<struct FModioGettingStartedEntry> NewEntries);
+
+	UFUNCTION(BlueprintCallable, Category = "Modio|EditorUtilities")
+	static void AddToolWindowEntries(const TArray<FModioToolMenuSection>& NewEntries);
 
 	UFUNCTION(BlueprintCallable, meta = (WorldContext = "Context", Category = "Modio|EditorUtilities"))
 	static bool ExecuteStaticExecutor(UObject* Context, TSubclassOf<class UModioStaticExecutionBase> Executor,

@@ -207,20 +207,20 @@ void WriteRawToTexture_RenderThread(MODIO_UE_TEXTURE_RESOURCE_TYPE* TextureResou
 
 ERGBFormat GetDesiredErgbFormat()
 {
-	#if ENGINE_MAJOR_VERSION == 4 && ENGINE_MINOR_VERSION >= 22 && ENGINE_MINOR_VERSION <= 23
-	return IsHTML5Platform() ? ERGBFormat::RGBA : ERGBFormat::BGRA;
-	#elif ENGINE_MAJOR_VERSION == 4 && ENGINE_MINOR_VERSION == 24
+	#if UE_VERSION_OLDER_THAN(4, 25, 0)
 	return (GShaderPlatformForFeatureLevel[GMaxRHIFeatureLevel] == SP_OPENGL_ES2_WEBGL) ? ERGBFormat::RGBA
 																						: ERGBFormat::BGRA;
-	#else // 4.25 ->
+	#elif !UE_VERSION_OLDER_THAN(4, 25, 0)
 	return ERGBFormat::BGRA;
+	#else
+	return IsHTML5Platform() ? ERGBFormat::RGBA : ERGBFormat::BGRA;
 	#endif
 }
 
 TOptional<TArray<uint8>> GetImageData(TSharedPtr<IImageWrapper> ImageWrapper, ERGBFormat InFormat)
 {
 	TArray<uint8> RawData;
-	#if ENGINE_MAJOR_VERSION == 4 && ENGINE_MINOR_VERSION >= 22 && ENGINE_MINOR_VERSION <= 24
+	#if UE_VERSION_NEWER_THAN(4, 21, 0) && UE_VERSION_OLDER_THAN(4, 25, 0)
 	const TArray<uint8>* OriginalRawData = nullptr;
 	if (ImageWrapper->GetRaw(InFormat, 8, OriginalRawData))
 	{

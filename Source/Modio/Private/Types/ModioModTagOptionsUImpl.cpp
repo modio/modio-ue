@@ -11,23 +11,23 @@
 #include "Types/ModioModTagOptions.h"
 
 #include "Internal/Convert/ModTagLocalization.h"
-#include "Internal/Convert/ModTagInfo.h"
+#include "Internal/Convert/TagInfo.h"
 
 #include "Internal/Convert/List.h"
 #include "ModioSDK.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModioModTagOptions)
 
-template const TArray<FModioModTagInfo>& FModioList<TArray, FModioModTagInfo>::GetRawList() const;
+template const TArray<FModioTagInfo>& FModioList<TArray, FModioTagInfo>::GetRawList() const;
 
 FModioModTagOptions::FModioModTagOptions(const Modio::ModTagOptions& ModTagList)
 	: FModioPagedResult(ModTagList)
-//    FModioList(ToUnrealList<TArray, FModioModTagInfo>(ModInfoList))
+//    FModioList(ToUnrealList<TArray, FModioTagInfo>(ModInfoList))
 {
-    TArray<FModioModTagInfo> Result;
+    TArray<FModioTagInfo> Result;
 
     Result.Reserve(size_t(ModTagList.Size()));
-    for (const Modio::ModTagInfo& It : ModTagList)
+    for (const Modio::TagInfo& It : ModTagList)
     {
         Result.Emplace(ToUnreal(It));
     }
